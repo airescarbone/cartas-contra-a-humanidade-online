@@ -42,7 +42,7 @@ export function CahLogoIcon({ variant = 'white', size = 18 }) {
   );
 }
 
-export function BlackCard({ card, previewAnswers = [] }) {
+export function BlackCard({ card, previewAnswers = [], highlightSlot = null, badgeLabel = null }) {
   if (!card) return null;
 
   const renderTextWithBlanks = () => {
@@ -51,13 +51,15 @@ export function BlackCard({ card, previewAnswers = [] }) {
       return (
         <>
           <span>{card.text}</span>
-          {previewAnswers.length > 0 && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {previewAnswers.map((ans, idx) => (
-                <div key={idx} className="cah-card__blank-fill" style={{ display: 'inline-block' }}>
-                  {ans}
-                </div>
-              ))}
+          {previewAnswers.filter(Boolean).length > 0 && (
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {previewAnswers.map((ans, idx) =>
+                ans ? (
+                  <div key={idx} className="cah-card__blank-fill" style={{ display: 'inline-block' }}>
+                    {ans}
+                  </div>
+                ) : null
+              )}
             </div>
           )}
         </>
@@ -68,8 +70,10 @@ export function BlackCard({ card, previewAnswers = [] }) {
       <React.Fragment key={idx}>
         {part}
         {idx < parts.length - 1 && (
-          <span className="cah-card__blank-fill">
-            {previewAnswers[idx] ? previewAnswers[idx] : '________'}
+          <span
+            className={`cah-card__blank-fill ${highlightSlot === idx ? 'is-active-slot' : ''}`}
+          >
+            {previewAnswers[idx] ? previewAnswers[idx] : highlightSlot === idx ? '[SUA LACUNA]' : '________'}
           </span>
         )}
       </React.Fragment>
@@ -80,11 +84,12 @@ export function BlackCard({ card, previewAnswers = [] }) {
 
   return (
     <div className="cah-card cah-card--black">
+      {badgeLabel && <div className="cah-card__eyebrow">{badgeLabel}</div>}
       <div className="cah-card__text">{renderTextWithBlanks()}</div>
 
       <div className="cah-card__footer">
         <div className="cah-card__brand">
-          <CahLogoIcon variant="black" size={18} />
+          <CahLogoIcon variant="black" size={16} />
           <span>{hasBadges ? 'CAH' : 'Cartas Contra a Humanidade'}</span>
         </div>
 
@@ -114,6 +119,7 @@ export function WhiteCard({
   interactive = false,
   selectedOrder = 0,
   isWinner = false,
+  animateFlip = false,
   onClick,
   blankValue = '',
   onBlankChange,
@@ -124,6 +130,7 @@ export function WhiteCard({
     interactive ? 'is-interactive' : '',
     selectedOrder > 0 ? 'is-selected' : '',
     isWinner ? 'cah-card--winner' : '',
+    animateFlip ? 'anim-flip-in' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -148,10 +155,10 @@ export function WhiteCard({
       {selectedOrder > 0 && <div className="cah-order-pill">{selectedOrder}</div>}
 
       {card.isBlank && interactive ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span
             style={{
-              fontSize: '0.72rem',
+              fontSize: '0.68rem',
               fontWeight: 800,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
@@ -164,16 +171,16 @@ export function WhiteCard({
             value={blankValue}
             onChange={(e) => onBlankChange?.(e.target.value)}
             onClick={(e) => e.stopPropagation()}
-            placeholder="Escreva sua própria resposta..."
+            placeholder="Escreva sua resposta..."
             maxLength={120}
-            rows={4}
+            rows={3}
             style={{
               width: '100%',
               resize: 'none',
               border: '1.5px dashed #999',
               borderRadius: 8,
-              padding: 8,
-              fontSize: '0.92rem',
+              padding: 6,
+              fontSize: '0.86rem',
               fontWeight: 700,
               background: '#fafafa',
               color: '#0c0c0c',
@@ -186,7 +193,7 @@ export function WhiteCard({
 
       <div className="cah-card__footer">
         <div className="cah-card__brand">
-          <CahLogoIcon variant="white" size={16} />
+          <CahLogoIcon variant="white" size={14} />
           <span>Cartas Contra a Humanidade</span>
         </div>
       </div>
@@ -199,13 +206,13 @@ export function FacedownCard({ label = 'Virada para baixo', onClick }) {
     <div
       className={`cah-card cah-card--facedown ${onClick ? 'is-interactive' : ''}`}
       onClick={onClick}
-      style={{ minHeight: 155, cursor: onClick ? 'pointer' : 'default' }}
+      style={{ cursor: onClick ? 'pointer' : 'default' }}
     >
-      <CahLogoIcon variant="white" size={30} />
+      <CahLogoIcon variant="white" size={26} />
       <span
         style={{
-          marginTop: 10,
-          fontSize: '0.78rem',
+          marginTop: 8,
+          fontSize: '0.72rem',
           fontWeight: 800,
           textTransform: 'uppercase',
           letterSpacing: '0.04em',

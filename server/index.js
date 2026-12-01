@@ -105,6 +105,10 @@ io.on('connection', (socket) => {
     handleAction(socket, (c, p) => gameManager.addCustomCard(c, p, type, text, pick), cb)
   );
 
+  socket.on('import_custom_cards', (payload, cb) =>
+    handleAction(socket, (c, p) => gameManager.importCustomCards(c, p, payload), cb)
+  );
+
   socket.on('start_game', (_, cb) =>
     handleAction(socket, (c, p) => gameManager.startGame(c, p), cb)
   );
