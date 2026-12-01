@@ -19,9 +19,7 @@ if (fs.existsSync(CARDS_PATH)) {
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: {
-    origin: '*',
-  },
+  cors: { origin: '*' },
 });
 
 const gameManager = new GameManager(baseDeck);
@@ -33,6 +31,18 @@ function broadcastRoom(room) {
       io.to(player.socketId).emit('room_state', gameManager.getPublicStateForPlayer(room, player.id));
     }
   }
+}
+
+function handleAction(socket, fn, cb) {
+  const { roomCode, playerId } = socket.data;
+  const res = fn(roomCode, playerId);
+  if (res.error) {
+    if (typeof cb === 'function') cb({ ok: false, error: res.error });
+    return res;
+  }
+  broadcastRoom(res.room);
+  if (typeof cb === 'function') cb({ ok: true });
+  return res;
 }
 
 io.on('connection', (socket) => {
@@ -68,104 +78,80 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('update_settings', (settings, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.updateSettings(roomCode, playerId, settings);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
+  socket.on('update_settings', (settings, cb) =>
+    handleAction(socket, (c, p) => gameManager.updateSettings(c, p, settings), cb)
+  );
+
+  socket.on('kick_player', ({ targetPlayerId }, cb) => {
+    const res = handleAction(socket, (c, p) => gameManager.kickPlayer(c, p, targetPlayerId), cb);
+    if (res && res.kickedSocketId) {
+      io.to(res.kickedSocketId).emit('kicked', { message: 'Você foi removido da sala pelo anfitrião.' });
     }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('add_custom_card', ({ type, text, pick }, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.addCustomCard(roomCode, playerId, type, text, pick);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('transfer_host', ({ targetPlayerId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.transferHost(c, p, targetPlayerId), cb)
+  );
 
-  socket.on('start_game', (_, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.startGame(roomCode, playerId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('skip_round', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.skipRound(c, p), cb)
+  );
 
-  socket.on('submit_cards', ({ selections }, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.submitCards(roomCode, playerId, selections);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('trigger_happy_ending', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.triggerHappyEnding(c, p), cb)
+  );
 
-  socket.on('reveal_next', (_, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.revealNextSubmission(roomCode, playerId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('add_custom_card', ({ type, text, pick }, cb) =>
+    handleAction(socket, (c, p) => gameManager.addCustomCard(c, p, type, text, pick), cb)
+  );
 
-  socket.on('reveal_all', (_, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.revealAllSubmissions(roomCode, playerId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('start_game', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.startGame(c, p), cb)
+  );
 
-  socket.on('pick_winner', ({ submissionId }, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.pickWinner(roomCode, playerId, submissionId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('reboot_universe', ({ cardIds }, cb) =>
+    handleAction(socket, (c, p) => gameManager.rebootUniverse(c, p, cardIds), cb)
+  );
 
-  socket.on('next_round', (_, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.nextRound(roomCode, playerId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('never_have_i_ever', ({ cardId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.neverHaveIEver(c, p, cardId), cb)
+  );
 
-  socket.on('restart_game', (_, cb) => {
-    const { roomCode, playerId } = socket.data;
-    const res = gameManager.restartGame(roomCode, playerId);
-    if (res.error) {
-      if (typeof cb === 'function') cb({ ok: false, error: res.error });
-      return;
-    }
-    broadcastRoom(res.room);
-    if (typeof cb === 'function') cb({ ok: true });
-  });
+  socket.on('submit_cards', ({ selections, bonusSelections }, cb) =>
+    handleAction(socket, (c, p) => gameManager.submitCards(c, p, selections, bonusSelections), cb)
+  );
+
+  socket.on('reveal_next', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.revealNextSubmission(c, p), cb)
+  );
+
+  socket.on('reveal_all', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.revealAllSubmissions(c, p), cb)
+  );
+
+  socket.on('pick_winner', ({ submissionId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.pickWinner(c, p, submissionId), cb)
+  );
+
+  socket.on('submit_ranking', ({ orderedSubmissionIds }, cb) =>
+    handleAction(socket, (c, p) => gameManager.submitRanking(c, p, orderedSubmissionIds), cb)
+  );
+
+  socket.on('cast_vote', ({ submissionId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.castVote(c, p, submissionId), cb)
+  );
+
+  socket.on('eliminate_submission', ({ submissionId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.eliminateSubmission(c, p, submissionId), cb)
+  );
+
+  socket.on('next_round', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.nextRound(c, p), cb)
+  );
+
+  socket.on('restart_game', (_, cb) =>
+    handleAction(socket, (c, p) => gameManager.restartGame(c, p), cb)
+  );
 
   socket.on('disconnect', () => {
     const room = gameManager.handleDisconnect(socket.id);
@@ -175,7 +161,6 @@ io.on('connection', (socket) => {
   });
 });
 
-// Serve built Vite frontend if available
 const distDir = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));

@@ -13,44 +13,41 @@ export function RulesModal({ onClose }) {
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: '0.94rem', lineHeight: 1.55 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: '0.92rem', lineHeight: 1.55 }}>
           <div>
             <h3 style={{ fontWeight: 800, marginBottom: 4 }}>Regras Básicas</h3>
             <p>
-              Para começar, cada jogador compra <strong>10 Cartas Brancas</strong>. Um jogador é escolhido
-              aleatoriamente para iniciar como o <strong>Juiz da Rodada</strong> e revela uma{' '}
-              <strong>Carta Preta</strong>.
+              Cada jogador começa com <strong>10 Cartas Brancas</strong>. O <strong>Juiz da Rodada</strong> revela
+              uma <strong>Carta Preta</strong> e todos os outros enviam suas respostas viradas para baixo. O Juiz
+              embaralha, revela e escolhe a melhor combinação, que vale <strong>1 Ponto Incrível</strong>.
             </p>
           </div>
 
-          <p>
-            Todos os outros jogadores respondem à pergunta ou preenchem a lacuna enviando{' '}
-            <strong>1 Carta Branca</strong> virada para baixo (anônima).
-          </p>
-
-          <p>
-            O Juiz da Rodada embaralha as respostas, revela cada combinação para o grupo e escolhe a sua favorita.
-            Quem jogou a resposta vencedora ganha a Carta Preta como <strong>1 Ponto Incrível</strong>.
-          </p>
-
-          <p>
-            Após a rodada, o próximo jogador se torna o Juiz da Rodada, e todos compram cartas até voltar a ter
-            10 Cartas Brancas na mão.
-          </p>
-
-          <div style={{ borderTop: '1.5px solid #e0e0dc', paddingTop: 12 }}>
+          <div>
             <h3 style={{ fontWeight: 800, marginBottom: 4 }}>ESCOLHA 2 / COMPRE 2 e ESCOLHA 3</h3>
             <p>
-              Algumas Cartas Pretas exibem <strong>ESCOLHA 2</strong> ou <strong>COMPRE 2 / ESCOLHA 3</strong> no
-              canto inferior. Para respondê-las, jogue 2 ou 3 Cartas Brancas{' '}
-              <strong>na ordem em que devem ser lidas</strong> — a ordem faz toda a diferença! Em cartas{' '}
-              <strong>COMPRE 2</strong>, todos os jogadores (exceto o Juiz) compram 2 cartas extras antes de escolher.
+              Cartas pretas especiais exigem 2 ou 3 cartas brancas <strong>em ordem</strong>. Em cartas{' '}
+              <strong>COMPRE 2</strong>, todos compram 2 cartas extras antes de jogar.
             </p>
           </div>
 
-          <div style={{ borderTop: '1.5px solid #e0e0dc', paddingTop: 12, fontSize: '0.8rem', color: '#666' }}>
-            Baseado em <em>Cards Against Humanity</em> (Licença Creative Commons BY-NC-SA 2.0). Uso estritamente
-            não-comercial.
+          <div style={{ borderTop: '1.5px solid var(--border-subtle)', paddingTop: 12 }}>
+            <h3 style={{ fontWeight: 800, marginBottom: 6 }}>Modos & Regras da Casa (configuráveis pelo Anfitrião)</h3>
+            <ul style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <li><strong>Aposta (Gambling):</strong> Gaste 1 Ponto Incrível para jogar uma 2ª resposta na mesma rodada. Se perder, quem ganhar a rodada leva o ponto apostado.</li>
+              <li><strong>Final Feliz (Happy Ending):</strong> Reserva a carta <em>"Faça um poema de três versos"</em> para o anfitrião encerrar a partida cerimonialmente.</li>
+              <li><strong>Reiniciar o Universo:</strong> Troque quantas cartas quiser da sua mão gastando 1 Ponto Incrível.</li>
+              <li><strong>Munição Extra (Packing Heat):</strong> Em cartas <em>ESCOLHA 2</em>, todos compram 1 carta extra.</li>
+              <li><strong>Rando Cardrissian:</strong> Um bot fantasma joga 1 resposta aleatória por rodada. Se Rando vencer, todos perdem em vergonha eterna!</li>
+              <li><strong>Deus Está Morto:</strong> Sem Juiz — todos votam na melhor resposta da rodada.</li>
+              <li><strong>Sobrevivência do Mais Forte:</strong> Os jogadores se revezam eliminando 1 resposta por vez até sobrar a vencedora.</li>
+              <li><strong>Negócio Sério:</strong> O Juiz ranqueia o Top 3 da rodada (1º = 3 pts, 2º = 2 pts, 3º = 1 pt).</li>
+              <li><strong>Eu Nunca:</strong> Descarte cartas que não entendeu a qualquer momento, confessando sua ignorância no mural da sala.</li>
+            </ul>
+          </div>
+
+          <div style={{ borderTop: '1.5px solid var(--border-subtle)', paddingTop: 12, fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+            Baseado em <em>Cards Against Humanity</em> (Licença Creative Commons BY-NC-SA 2.0). Uso estritamente não-comercial.
           </div>
         </div>
       </div>
