@@ -4,6 +4,7 @@ import { BlackCard, CahLogoIcon, FacedownCard, WhiteCard } from './components/Ca
 import { RulesModal } from './components/RulesModal';
 
 const SESSION_KEY = 'cah_ptbr_session_v1';
+const THEME_KEY = 'cah_ptbr_theme_v1';
 
 export default function App() {
   const [socket, setSocket] = useState(null);
@@ -13,6 +14,24 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   // Home form state
   const urlRoomCode = useMemo(() => {
@@ -246,7 +265,10 @@ export default function App() {
               <button className="btn btn-secondary btn-sm" onClick={() => setShowRules(true)}>
                 Ler Regras do Jogo
               </button>
-              <span style={{ fontSize: '0.82rem', color: '#666', fontWeight: 600 }}>
+              <button className="btn btn-ghost btn-sm" onClick={toggleTheme}>
+                {theme === 'dark' ? 'Modo Claro' : 'Modo Escuro'}
+              </button>
+              <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
                 {connected ? '● Servidor online' : '○ Conectando...'}
               </span>
             </div>
@@ -361,6 +383,9 @@ export default function App() {
       </div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button className="btn btn-ghost btn-sm" onClick={toggleTheme}>
+          {theme === 'dark' ? 'Modo Claro' : 'Modo Escuro'}
+        </button>
         <button className="btn btn-ghost btn-sm" onClick={copyInviteLink}>
           {copiedLink ? 'Link copiado!' : 'Copiar Convite'}
         </button>
