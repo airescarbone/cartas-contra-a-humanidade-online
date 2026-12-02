@@ -66,6 +66,17 @@ export function BlackCard({ card, previewAnswers = [], highlightSlot = null, bad
       );
     }
 
+    const formatFill = (ans, nextPart) => {
+      if (!ans) return '';
+      const trimmed = ans.trim();
+      // Avoid double punctuation like "Uma maldição cigana.." or mid-sentence periods
+      if (trimmed.endsWith('.') && !trimmed.endsWith('...') && nextPart) {
+        const startsWithPunctOrText = /^[.,?!:;)\s\wáéíóúâêôãõçÁÉÍÓÚÂÊÔÃÕÇ/]/i.test(nextPart);
+        if (startsWithPunctOrText) return trimmed.slice(0, -1);
+      }
+      return trimmed;
+    };
+
     return parts.map((part, idx) => (
       <React.Fragment key={idx}>
         {part}
@@ -73,7 +84,11 @@ export function BlackCard({ card, previewAnswers = [], highlightSlot = null, bad
           <span
             className={`cah-card__blank-fill ${highlightSlot === idx ? 'is-active-slot' : ''}`}
           >
-            {previewAnswers[idx] ? previewAnswers[idx] : highlightSlot === idx ? '[SUA LACUNA]' : '________'}
+            {previewAnswers[idx]
+              ? formatFill(previewAnswers[idx], parts[idx + 1])
+              : highlightSlot === idx
+              ? '[SUA LACUNA]'
+              : '________'}
           </span>
         )}
       </React.Fragment>

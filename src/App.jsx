@@ -126,6 +126,7 @@ export default function App() {
   const [gambleMode, setGambleMode] = useState(false);
   const [rebootMode, setRebootMode] = useState(false);
   const [rankingIds, setRankingIds] = useState([]);
+  const [localFocusedSubId, setLocalFocusedSubId] = useState(null);
 
   // Refs for sound & toast triggers
   const lastLogIdRef = useRef(null);
@@ -175,7 +176,13 @@ export default function App() {
     setGambleMode(false);
     setRebootMode(false);
     setRankingIds([]);
+    setLocalFocusedSubId(null);
   }, [roomState?.round, roomState?.phase]);
+
+  // Sync with Czar's newly revealed / focused card
+  useEffect(() => {
+    setLocalFocusedSubId(null);
+  }, [roomState?.focusedSubmissionId]);
 
   // Auto-open "?" Learn-by-Playing guide once on Round 1 of a mode
   useEffect(() => {
@@ -440,7 +447,7 @@ export default function App() {
             <h1 className="home-hero__title">Cartas Contra a Humanidade</h1>
 
             <p className="home-hero__subtitle">
-              Um jogo de festa para pessoas horríveis. Jogue online de 2 a 12 jogadores com 549 cartas em português e 7 modos de jogo.
+              Um jogo de festa para pessoas horríveis. Jogue online de 2 a 12 jogadores com 670 cartas em português e 7 modos de jogo.
             </p>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1017,11 +1024,33 @@ export default function App() {
       ? roomState.gregoTargetBlackCard
       : roomState.currentBlackCard;
 
+  // Determine which revealed submission is currently slotted into the Black Card during JUDGING
+  const activeFocusedSubId =
+    roomState.phase === 'JUDGING'
+      ? localFocusedSubId || roomState.focusedSubmissionId || null
+      : null;
+
+  const activeFocusedSub =
+    activeFocusedSubId && roomState.submissions
+      ? roomState.submissions.find((s) => s.id === activeFocusedSubId && s.revealed)
+      : null;
+
+  const handleFocusSubmission = (subId) => {
+    if (isCzar && roomState.phase === 'JUDGING') {
+      setLocalFocusedSubId(null);
+      socket.emit('focus_submission', { submissionId: subId });
+    } else {
+      setLocalFocusedSubId(subId);
+    }
+  };
+
   const blackCardPreview =
     roomState.phase === 'CHOOSING' && canChooseNow
       ? previewAnswers
       : mode === 'FRANKENSTEIN' && (roomState.phase === 'JUDGING' || roomState.phase === 'ROUND_END')
       ? roomState.submissions.flatMap((s) => (s.cards || []).map((c) => c.text))
+      : roomState.phase === 'JUDGING' && activeFocusedSub
+      ? (activeFocusedSub.cards || []).map((c) => c.text)
       : roomState.phase === 'ROUND_END'
       ? roomState.lastWinner?.cards?.map((c) => c.text) || []
       : [];
@@ -1244,16 +1273,22 @@ export default function App() {
                   <div className="submissions-strip">
                     {roomState.submissions.map((sub, idx) => {
                       const isWinner = roomState.lastWinner?.submissionId === sub.id;
+                      const isFocused = roomState.phase === 'JUDGING' && activeFocusedSubId === sub.id;
                       const rankIndex = rankingIds.indexOf(sub.id);
                       return (
                         <div
                           key={sub.id}
-                          className={`submission-bundle ${isWinner ? 'is-winner' : ''}`}
+                          className={`submission-bundle ${isWinner ? 'is-winner' : ''} ${isFocused ? 'is-focused' : ''}`}
                           style={sub.eliminated ? { opacity: 0.3 } : undefined}
                         >
                           {sub.revealed ? (
                             <>
-                              <div className="submission-cards-stack">
+                              <div
+                                className="submission-cards-stack"
+                                onClick={() => roomState.phase === 'JUDGING' && handleFocusSubmission(sub.id)}
+                                style={{ cursor: roomState.phase === 'JUDGING' ? 'pointer' : 'default' }}
+                                title={roomState.phase === 'JUDGING' ? 'Clique para ler esta resposta na Carta Preta' : undefined}
+                              >
                                 {sub.cards.map((c, cIdx) => (
                                   <WhiteCard
                                     key={`${sub.id}_${cIdx}`}
@@ -1263,6 +1298,12 @@ export default function App() {
                                   />
                                 ))}
                               </div>
+
+                              {isFocused && (
+                                <div style={{ textAlign: 'center', fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', opacity: 0.75 }}>
+                                  ● Lendo na Carta Preta
+                                </div>
+                              )}
 
                               {roomState.phase === 'JUDGING' && isCzar && mode === 'CLASSIC' && (
                                 <button

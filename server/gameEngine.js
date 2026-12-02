@@ -22,7 +22,7 @@ function generateId() {
   return crypto.randomBytes(8).toString('hex');
 }
 
-const HAIKU_TEXT = 'Faça um poema de três versos.';
+const HAIKU_TEXT = 'Faça um poema de três versos: ______ / ______ / ______.';
 const VALID_MODES = [
   'CLASSIC',
   'SERIOUS_BUSINESS',
@@ -450,7 +450,7 @@ class GameManager {
     room.isHappyEndingRound = false;
 
     if (room.settings.happyEnding) {
-      const haikuIdx = baseBlack.findIndex((c) => c.text === HAIKU_TEXT);
+      const haikuIdx = baseBlack.findIndex((c) => c.text.startsWith('Faça um poema de três versos'));
       if (haikuIdx !== -1) {
         room.haikuCard = baseBlack.splice(haikuIdx, 1)[0];
       } else {
@@ -539,6 +539,7 @@ class GameManager {
     room.frankensteinSlots = {};
     room.gregoPairs = [];
     room.gregoSwapped = false;
+    room.focusedSubmissionId = null;
     room.lastWinner = null;
 
     for (const p of room.players) {
@@ -901,7 +902,10 @@ class GameManager {
     if (!czar || czar.id !== playerId) return { error: 'Apenas o Juiz da Rodada pode revelar.' };
 
     const next = room.submissions.find((s) => !s.revealed);
-    if (next) next.revealed = true;
+    if (next) {
+      next.revealed = true;
+      room.focusedSubmissionId = next.id;
+    }
     return { room };
   }
 
@@ -914,6 +918,22 @@ class GameManager {
     room.submissions.forEach((s) => {
       s.revealed = true;
     });
+    if (!room.focusedSubmissionId && room.submissions.length > 0) {
+      room.focusedSubmissionId = room.submissions[0].id;
+    }
+    return { room };
+  }
+
+  focusSubmission(code, playerId, submissionId) {
+    const room = this.rooms.get(code);
+    if (!room || room.phase !== 'JUDGING') return { error: 'Não está na fase de julgamento.' };
+    const czar = room.czarIndex >= 0 ? room.players[room.czarIndex] : null;
+    if (!czar || czar.id !== playerId) return { error: 'Apenas o Juiz da Rodada pode destacar uma carta.' };
+
+    const sub = room.submissions.find((s) => s.id === submissionId && s.revealed);
+    if (!sub) return { error: 'Carta não revelada.' };
+
+    room.focusedSubmissionId = sub.id;
     return { room };
   }
 
@@ -1297,6 +1317,7 @@ class GameManager {
         ? room.players.find((p) => p.id === myGregoTargetPair.targetPlayerId)?.name || 'Oponente'
         : null,
       gregoOwnBlackCard: myGregoOwnPair?.blackCard || null,
+      focusedSubmissionId: room.focusedSubmissionId || null,
       lastWinner: room.lastWinner,
       roundHistory: room.roundHistory,
       eliminationTurnPlayerId,

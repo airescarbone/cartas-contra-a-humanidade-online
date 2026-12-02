@@ -133,6 +133,10 @@ io.on('connection', (socket) => {
     handleAction(socket, (c, p) => gameManager.revealAllSubmissions(c, p), cb)
   );
 
+  socket.on('focus_submission', ({ submissionId }, cb) =>
+    handleAction(socket, (c, p) => gameManager.focusSubmission(c, p, submissionId), cb)
+  );
+
   socket.on('pick_winner', ({ submissionId }, cb) =>
     handleAction(socket, (c, p) => gameManager.pickWinner(c, p, submissionId), cb)
   );

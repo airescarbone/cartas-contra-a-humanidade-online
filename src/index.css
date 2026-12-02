@@ -1036,3 +1036,15 @@ select {
   background: rgba(255, 255, 255, 0.1);
   border-color: #ffffff;
 }
+
+/* Highlight currently focused card being read inside Black Card */
+.submission-bundle.is-focused {
+  background: var(--bg-surface);
+  border: 2px solid var(--ink-black);
+  box-shadow: var(--shadow-card-hover);
+}
+
+[data-theme='dark'] .submission-bundle.is-focused {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: #ffffff;
+}
