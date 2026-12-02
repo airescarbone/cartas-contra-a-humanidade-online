@@ -1,4 +1,15 @@
 import React from 'react';
+import { Icon } from './Icons';
+import { BottomSheet } from './BottomSheet';
+
+export const ROUND_TIMER_OPTIONS = [
+  { value: 30, label: '30s' },
+  { value: 45, label: '45s' },
+  { value: 60, label: '60s' },
+  { value: 90, label: '90s' },
+  { value: 120, label: '120s' },
+  { value: 0, label: 'Infinito' },
+];
 
 export function AdminModal({
   roomState,
@@ -9,26 +20,47 @@ export function AdminModal({
   onSkipRound,
   onTriggerHappyEnding,
   onRestartGame,
+  onUpdateTimer,
 }) {
+  const currentTimer = Number(roomState.settings?.roundTimer || 0);
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ fontSize: '1.3rem', fontWeight: 900, letterSpacing: '-0.03em' }}>
-            Administração da Sala (Anfitrião)
-          </h2>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>
-            Fechar
+    <BottomSheet onClose={onClose}>
+        <div className="sheet__head">
+          <div>
+            <span className="pill-tag">Anfitrião</span>
+            <h2 className="sheet__title" style={{ marginTop: 4 }}>
+              Administração da Sala
+            </h2>
+          </div>
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Fechar">
+            <Icon name="close" />
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="form-stack">
+          <div>
+            <label className="field-label">Timer das Rodadas (Modo Clássico · alterável a qualquer momento)</label>
+            <div className="score-target-row" style={{ flexWrap: 'wrap' }}>
+              {ROUND_TIMER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`score-target-btn tabular ${currentTimer === opt.value ? 'is-selected' : ''}`}
+                  onClick={() => onUpdateTimer?.(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {roomState.phase !== 'LOBBY' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span className="field-label">Controle da Partida</span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {roomState.phase !== 'GAME_END' && (
-                  <button className="btn btn-secondary btn-sm" onClick={onSkipRound}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={onSkipRound}>
                     Pular Rodada Atual
                   </button>
                 )}
@@ -37,17 +69,17 @@ export function AdminModal({
                   !roomState.happyEndingPending &&
                   !roomState.isHappyEndingRound &&
                   roomState.phase !== 'GAME_END' && (
-                    <button className="btn btn-primary btn-sm" onClick={onTriggerHappyEnding}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={onTriggerHappyEnding}>
                       Acionar Final Feliz (Poema)
                     </button>
                   )}
 
-                <button className="btn btn-ghost btn-sm" onClick={onRestartGame}>
+                <button type="button" className="btn btn-subtle btn-sm" onClick={onRestartGame}>
                   Encerrar e Voltar ao Lobby
                 </button>
               </div>
               {roomState.happyEndingPending && (
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-muted)' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
                   Final Feliz agendado para a próxima rodada!
                 </span>
               )}
@@ -56,35 +88,39 @@ export function AdminModal({
 
           <div>
             <span className="field-label">Gerenciar Jogadores ({roomState.players.length})</span>
-            <div className="player-list">
+            <div className="list-group">
               {roomState.players.map((p) => (
-                <div key={p.id} className={`player-row ${p.id === myPlayerId ? 'is-me' : ''}`}>
-                  <div>
-                    <span>{p.name}</span>
-                    {!p.connected && (
-                      <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', marginLeft: 6 }}>
-                        (desconectado)
-                      </span>
-                    )}
+                <div key={p.id} className={`list-row ${p.id === myPlayerId ? 'list-row--me' : ''}`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="avatar-dot">{p.name[0]?.toUpperCase()}</span>
+                    <span>
+                      {p.name}
+                      {!p.connected && (
+                        <span style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)', marginLeft: 5 }}>
+                          (offline)
+                        </span>
+                      )}
+                    </span>
                   </div>
 
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {p.id === myPlayerId ? (
-                      <span className="tag tag--black">Anfitrião</span>
+                      <span className="pill-tag pill-tag--solid">Anfitrião</span>
                     ) : (
                       <>
                         {p.connected && (
                           <button
-                            className="btn btn-ghost btn-sm"
-                            style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                            type="button"
+                            className="btn btn-subtle btn-sm"
                             onClick={() => onTransferHost(p.id)}
                           >
-                            Passar Anfitrião
+                            Passar Host
                           </button>
                         )}
                         <button
-                          className="btn btn-ghost btn-sm"
-                          style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: '#d9534f', color: '#d9534f' }}
+                          type="button"
+                          className="btn btn-subtle btn-sm"
+                          style={{ color: 'var(--destructive)' }}
                           onClick={() => onKick(p.id)}
                         >
                           Expulsar
@@ -97,7 +133,6 @@ export function AdminModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </BottomSheet>
   );
 }

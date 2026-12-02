@@ -34,6 +34,7 @@ const VALID_MODES = [
 ];
 
 const TWO_PLAYER_MODES = ['GOD_IS_DEAD', 'MENTE_SUJA', 'FRANKENSTEIN', 'PRESENTE_DE_GREGO'];
+const VALID_TIMERS = [0, 30, 45, 60, 90, 120];
 
 /**
  * Note: decks are popped from the END of the array (`deck.pop()`).
@@ -88,9 +89,90 @@ function buildSmartBlackDeck(baseCards, customCards, smartEnabled) {
 }
 
 class GameManager {
-  constructor(baseDeck) {
+  constructor(baseDeck, onRoomUpdate = null) {
     this.baseDeck = baseDeck;
+    this.onRoomUpdate = onRoomUpdate;
     this.rooms = new Map();
+  }
+
+  _clearRoomTimer(room) {
+    if (!room) return;
+    if (room._timerHandle) {
+      clearTimeout(room._timerHandle);
+      room._timerHandle = null;
+    }
+    room.roundDeadline = null;
+  }
+
+  _scheduleRoomTimer(room) {
+    this._clearRoomTimer(room);
+    if (!room) return;
+    if (room.settings.judgingMode !== 'CLASSIC') return;
+    if (room.phase !== 'CHOOSING' && room.phase !== 'JUDGING') return;
+    const secs = Number(room.settings.roundTimer || 0);
+    if (secs <= 0) return;
+
+    room.roundDeadline = Date.now() + secs * 1000;
+    const handle = setTimeout(() => {
+      this._handleRoomTimeout(room.code);
+    }, secs * 1000);
+    if (typeof handle.unref === 'function') handle.unref();
+    room._timerHandle = handle;
+  }
+
+  _handleRoomTimeout(code) {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    this._clearRoomTimer(room);
+    if (room.settings.judgingMode !== 'CLASSIC' || Number(room.settings.roundTimer || 0) <= 0) return;
+
+    if (room.phase === 'CHOOSING') {
+      const czarId = room.czarIndex >= 0 && room.players[room.czarIndex] ? room.players[room.czarIndex].id : null;
+      const pick = room.currentBlackCard?.pick || 1;
+      let autoCount = 0;
+
+      for (const p of room.players) {
+        if (!p.connected || p.id === czarId) continue;
+        if (room.submissions.some((s) => s.playerId === p.id)) continue;
+
+        const chosen = [];
+        for (let i = 0; i < pick && p.hand.length > 0; i++) {
+          const idx = Math.floor(Math.random() * p.hand.length);
+          const [card] = p.hand.splice(idx, 1);
+          if (card.isBlank && !card.text) {
+            chosen.push({ ...card, text: 'Fiquei sem tempo pra pensar.' });
+          } else {
+            chosen.push(card);
+          }
+        }
+        if (chosen.length === pick) {
+          room.submissions.push({
+            id: generateId(),
+            playerId: p.id,
+            isRando: false,
+            wagered: 0,
+            cards: chosen,
+            revealed: false,
+            eliminated: false,
+          });
+          autoCount++;
+        }
+      }
+
+      if (autoCount > 0) {
+        this._log(room, `Tempo esgotado! ${autoCount} carta(s) enviada(s) automaticamente.`);
+      }
+      this._checkAllSubmitted(room);
+      if (this.onRoomUpdate) this.onRoomUpdate(room);
+    } else if (room.phase === 'JUDGING' && room.submissions.length > 0) {
+      room.submissions.forEach((s) => {
+        s.revealed = true;
+      });
+      const win = room.submissions[Math.floor(Math.random() * room.submissions.length)];
+      this._log(room, 'Tempo do Juiz esgotado! Vencedora escolhida automaticamente.');
+      this._finalizeRoundWinner(room, win, 1);
+      if (this.onRoomUpdate) this.onRoomUpdate(room);
+    }
   }
 
   _log(room, text) {
@@ -115,6 +197,7 @@ class GameManager {
       hostId: playerId,
       settings: {
         targetScore: 8,
+        roundTimer: 0, // 0 (Infinito) | 30 | 45 | 60 | 90 | 120 (seconds, Classic mode)
         includeBlankCards: true,
         smartCustomDeck: true,
         judgingMode: 'CLASSIC',
@@ -125,6 +208,8 @@ class GameManager {
         randoCardrissian: false,
         neverHaveIEver: false,
       },
+      roundDeadline: null,
+      _timerHandle: null,
       customWhiteCards: [],
       customBlackCards: [],
       players: [
@@ -265,25 +350,43 @@ class GameManager {
   // HOST ADMIN CONTROLS
   updateSettings(code, playerId, settings) {
     const room = this.rooms.get(code);
-    if (!room || room.hostId !== playerId || room.phase !== 'LOBBY') {
-      return { error: 'Apenas o anfitrião pode alterar as configurações no lobby.' };
+    if (!room || room.hostId !== playerId) {
+      return { error: 'Apenas o anfitrião pode alterar as configurações.' };
     }
 
-    if (typeof settings.targetScore === 'number') {
-      room.settings.targetScore = Math.max(0, Math.min(30, settings.targetScore));
+    const keys = Object.keys(settings || {});
+    const isTimerOnly = keys.length > 0 && keys.every((k) => k === 'roundTimer');
+    if (room.phase !== 'LOBBY' && !isTimerOnly) {
+      return { error: 'Apenas o timer das rodadas pode ser alterado durante a partida.' };
     }
-    if (typeof settings.includeBlankCards === 'boolean') {
-      room.settings.includeBlankCards = settings.includeBlankCards;
+
+    if (typeof settings.roundTimer === 'number' && VALID_TIMERS.includes(settings.roundTimer)) {
+      const prev = room.settings.roundTimer;
+      room.settings.roundTimer = settings.roundTimer;
+      if (room.phase !== 'LOBBY' && prev !== settings.roundTimer) {
+        const label = settings.roundTimer > 0 ? `${settings.roundTimer}s` : 'Infinito';
+        this._log(room, `Anfitrião alterou o timer da rodada para ${label}.`);
+        this._scheduleRoomTimer(room);
+      }
     }
-    if (typeof settings.smartCustomDeck === 'boolean') {
-      room.settings.smartCustomDeck = settings.smartCustomDeck;
-    }
-    if (VALID_MODES.includes(settings.judgingMode)) {
-      room.settings.judgingMode = settings.judgingMode;
-    }
-    for (const key of ['gambling', 'happyEnding', 'rebootUniverse', 'packingHeat', 'randoCardrissian', 'neverHaveIEver']) {
-      if (typeof settings[key] === 'boolean') {
-        room.settings[key] = settings[key];
+
+    if (room.phase === 'LOBBY') {
+      if (typeof settings.targetScore === 'number') {
+        room.settings.targetScore = Math.max(0, Math.min(30, settings.targetScore));
+      }
+      if (typeof settings.includeBlankCards === 'boolean') {
+        room.settings.includeBlankCards = settings.includeBlankCards;
+      }
+      if (typeof settings.smartCustomDeck === 'boolean') {
+        room.settings.smartCustomDeck = settings.smartCustomDeck;
+      }
+      if (VALID_MODES.includes(settings.judgingMode)) {
+        room.settings.judgingMode = settings.judgingMode;
+      }
+      for (const key of ['gambling', 'happyEnding', 'rebootUniverse', 'packingHeat', 'randoCardrissian', 'neverHaveIEver']) {
+        if (typeof settings[key] === 'boolean') {
+          room.settings[key] = settings[key];
+        }
       }
     }
     return { room };
@@ -374,6 +477,22 @@ class GameManager {
         pick: finalPick,
         draw: finalPick === 3 ? 2 : 0,
       });
+    }
+    return { room };
+  }
+
+  removeCustomCard(code, hostId, type, index) {
+    const room = this.rooms.get(code);
+    if (!room || room.phase !== 'LOBBY') return { error: 'Cartas customizadas só podem ser removidas no lobby.' };
+    if (room.hostId !== hostId) return { error: 'Apenas o anfitrião pode remover cartas customizadas.' };
+    const idx = Number(index);
+    if (!Number.isInteger(idx) || idx < 0) return { error: 'Índice inválido.' };
+    if (type === 'white' && idx < room.customWhiteCards.length) {
+      room.customWhiteCards.splice(idx, 1);
+    } else if (type === 'black' && idx < room.customBlackCards.length) {
+      room.customBlackCards.splice(idx, 1);
+    } else {
+      return { error: 'Carta não encontrada.' };
     }
     return { room };
   }
@@ -644,6 +763,7 @@ class GameManager {
     }
 
     room.phase = 'CHOOSING';
+    this._scheduleRoomTimer(room);
   }
 
   rebootUniverse(code, playerId, cardIds) {
@@ -892,6 +1012,7 @@ class GameManager {
         room.eliminationTurnIndex = 0;
       }
       room.phase = 'JUDGING';
+      this._scheduleRoomTimer(room);
     }
   }
 
@@ -946,6 +1067,7 @@ class GameManager {
   }
 
   _finalizeRoundWinner(room, winningSub, pointsAwarded = 1, customSummary = null) {
+    this._clearRoomTimer(room);
     room.submissions.forEach((s) => {
       s.revealed = true;
     });
@@ -1257,6 +1379,7 @@ class GameManager {
     if (!room) return { error: 'Sala não encontrada.' };
     if (room.hostId !== playerId) return { error: 'Apenas o anfitrião pode reiniciar o jogo.' };
 
+    this._clearRoomTimer(room);
     room.phase = 'LOBBY';
     room.round = 0;
     room.randoScore = 0;
@@ -1298,6 +1421,7 @@ class GameManager {
       hostId: room.hostId,
       czarId,
       round: room.round,
+      roundDeadline: room.roundDeadline || null,
       settings: room.settings,
       randoScore: room.randoScore,
       coopScore: room.coopScore,

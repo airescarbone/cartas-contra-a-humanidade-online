@@ -22,7 +22,7 @@ const io = new Server(server, {
   cors: { origin: '*' },
 });
 
-const gameManager = new GameManager(baseDeck);
+const gameManager = new GameManager(baseDeck, (room) => broadcastRoom(room));
 
 function broadcastRoom(room) {
   if (!room) return;
@@ -103,6 +103,10 @@ io.on('connection', (socket) => {
 
   socket.on('add_custom_card', ({ type, text, pick }, cb) =>
     handleAction(socket, (c, p) => gameManager.addCustomCard(c, p, type, text, pick), cb)
+  );
+
+  socket.on('remove_custom_card', ({ type, index }, cb) =>
+    handleAction(socket, (c, p) => gameManager.removeCustomCard(c, p, type, index), cb)
   );
 
   socket.on('import_custom_cards', (payload, cb) =>

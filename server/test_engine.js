@@ -172,8 +172,51 @@ function testSmartCustomDistributionAndImport() {
   console.log('✓ Balanceamento Inteligente de Cartas Customizadas + Import JSON OK');
 }
 
+function testClassicRoundTimer() {
+  let updates = 0;
+  const gm = new GameManager(mockDeck, () => {
+    updates += 1;
+  });
+  const host = gm.createRoom('Aires');
+  const code = host.room.code;
+  const p2 = gm.joinRoom(code, 'Maria');
+  const p3 = gm.joinRoom(code, 'Lucas');
+
+  // Set 45s in lobby
+  const r1 = gm.updateSettings(code, host.playerId, { roundTimer: 45 });
+  assert(!r1.error && r1.room.settings.roundTimer === 45);
+
+  const started = gm.startGame(code, host.playerId);
+  assert(!started.error);
+  assert(started.room.roundDeadline > Date.now(), 'Deve agendar roundDeadline ao iniciar modo Clássico');
+
+  // Non-host cannot update timer mid-game
+  const bad = gm.updateSettings(code, p2.playerId, { roundTimer: 30 });
+  assert(bad.error, 'Apenas o anfitrião pode mudar o timer');
+
+  // Host CAN update timer mid-game!
+  const mid = gm.updateSettings(code, host.playerId, { roundTimer: 30 });
+  assert(!mid.error && mid.room.settings.roundTimer === 30);
+  assert(mid.room.roundDeadline > Date.now());
+
+  // Simulate CHOOSING timeout -> auto-submits for non-czar players and transitions to JUDGING
+  gm._handleRoomTimeout(code);
+  assert.strictEqual(started.room.phase, 'JUDGING', 'Timeout de CHOOSING deve avançar para JUDGING');
+  assert(updates >= 1, 'Deve disparar callback onRoomUpdate');
+
+  // Simulate JUDGING timeout -> auto-picks winner and moves to ROUND_END
+  gm._handleRoomTimeout(code);
+  assert.strictEqual(started.room.phase, 'ROUND_END', 'Timeout de JUDGING deve finalizar a rodada');
+
+  // Host can switch to Infinito (0) mid-game
+  const inf = gm.updateSettings(code, host.playerId, { roundTimer: 0 });
+  assert(!inf.error && inf.room.settings.roundTimer === 0 && inf.room.roundDeadline === null);
+  console.log('✓ Timer do Modo Clássico (Lobby, Admin ao vivo e Auto-Avanço) OK');
+}
+
 testClassicAndAdmin();
 testMenteSuja();
 testFrankenstein();
 testPresenteDeGrego();
 testSmartCustomDistributionAndImport();
+testClassicRoundTimer();
