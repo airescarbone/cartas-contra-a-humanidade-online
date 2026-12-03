@@ -81,7 +81,14 @@ export default function App() {
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [roomState, setRoomState] = useState(null);
-  const [myPlayerId, setMyPlayerId] = useState(null);
+  const [myPlayerId, setMyPlayerId] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      return saved?.playerId || null;
+    } catch {
+      return null;
+    }
+  });
   const [errorMsg, setErrorMsg] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
@@ -275,6 +282,8 @@ export default function App() {
   const lastRevealedCountRef = useRef(0);
   const introShownForModeRef = useRef({});
   const czarAnnouncedRoundRef = useRef(0);
+  const pendingSettingsCountRef = useRef(0);
+  const optimisticSettingsRef = useRef({});
 
   useEffect(() => {
     const s = io({ autoConnect: true });
@@ -299,8 +308,21 @@ export default function App() {
       }
     });
 
-    s.on('disconnect', () => setConnected(false));
-    s.on('room_state', (state) => setRoomState(state));
+    s.on('disconnect', () => {
+      setConnected(false);
+      pendingSettingsCountRef.current = 0;
+      optimisticSettingsRef.current = {};
+    });
+    s.on('room_state', (incoming) => {
+      if (pendingSettingsCountRef.current > 0 && incoming?.settings) {
+        setRoomState({
+          ...incoming,
+          settings: { ...incoming.settings, ...optimisticSettingsRef.current },
+        });
+      } else {
+        setRoomState(incoming);
+      }
+    });
     s.on('kicked', ({ message }) => {
       localStorage.removeItem(SESSION_KEY);
       setRoomState(null);
@@ -352,34 +374,49 @@ export default function App() {
     }
   }, [roomState?.round, roomState?.phase, isCzar]);
 
-  // Mobile Scroll-to-Focus on Judging Carousel via IntersectionObserver
+  // Mobile Center-Distance Scroll Sync on Judging Carousel (guarantees center card is ALWAYS active!)
   useEffect(() => {
     if (!isMobileViewport || roomState?.phase !== 'JUDGING') return;
     const strip = submissionsStripRef.current;
     if (!strip) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let best = null;
-        for (const entry of entries) {
-          if (entry.isIntersecting && (!best || entry.intersectionRatio > best.intersectionRatio)) {
-            best = entry;
-          }
-        }
-        if (best && best.intersectionRatio >= 0.55) {
-          const subId = best.target.getAttribute('data-sub-id');
-          const revealed = best.target.getAttribute('data-revealed') === 'true';
-          if (subId && revealed) {
-            setLocalFocusedSubId(subId);
-          }
-        }
-      },
-      { root: strip, threshold: [0.55, 0.75] }
-    );
+    let rafId = null;
+    const syncCenterCard = () => {
+      rafId = null;
+      const stripRect = strip.getBoundingClientRect();
+      const centerX = stripRect.left + stripRect.width / 2;
+      let closestId = null;
+      let minDist = Infinity;
 
-    const nodes = strip.querySelectorAll('[data-sub-id]');
-    nodes.forEach((n) => observer.observe(n));
-    return () => observer.disconnect();
+      const nodes = strip.querySelectorAll('[data-sub-id]');
+      for (const node of nodes) {
+        if (node.getAttribute('data-revealed') !== 'true') continue;
+        const r = node.getBoundingClientRect();
+        const cardCenterX = r.left + r.width / 2;
+        const dist = Math.abs(cardCenterX - centerX);
+        if (dist < minDist) {
+          minDist = dist;
+          closestId = node.getAttribute('data-sub-id');
+        }
+      }
+      if (closestId) {
+        setLocalFocusedSubId((prev) => (prev === closestId ? prev : closestId));
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(syncCenterCard);
+    };
+
+    // Sync immediately on mount / reveal change
+    const initTimer = setTimeout(syncCenterCard, 60);
+    strip.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(initTimer);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      strip.removeEventListener('scroll', onScroll);
+    };
   }, [isMobileViewport, roomState?.phase, roomState?.submissions]);
 
   // Toast notifications for activity log & subtle sounds
@@ -425,7 +462,7 @@ export default function App() {
 
   const saveSession = (code, playerId, playerToken, name) => {
     setMyPlayerId(playerId);
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerToken, playerName: name }));
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, playerToken, playerName: name }));
     const url = new URL(window.location.href);
     url.searchParams.set('sala', code);
     window.history.replaceState({}, '', url.toString());
@@ -540,6 +577,25 @@ export default function App() {
     setErrorMsg('');
     socket.emit('start_game', {}, (res) => {
       if (!res?.ok) setErrorMsg(res?.error || 'Erro ao iniciar.');
+    });
+  };
+
+  const updateSettingsOptimistic = (patch) => {
+    if (!isHost || !socket) return;
+    haptic(6);
+    optimisticSettingsRef.current = { ...optimisticSettingsRef.current, ...patch };
+    pendingSettingsCountRef.current += 1;
+    setRoomState((prev) =>
+      prev ? { ...prev, settings: { ...prev.settings, ...patch } } : prev
+    );
+    socket.emit('update_settings', patch, (res) => {
+      pendingSettingsCountRef.current = Math.max(0, pendingSettingsCountRef.current - 1);
+      if (pendingSettingsCountRef.current === 0) {
+        optimisticSettingsRef.current = {};
+      }
+      if (res && !res.ok && res.error) {
+        setErrorMsg(res.error);
+      }
     });
   };
 
@@ -1205,7 +1261,7 @@ export default function App() {
                       type="button"
                       disabled={!isHost}
                       className={`score-target-btn tabular ${roomState.settings.targetScore === opt.value ? 'is-selected' : ''}`}
-                      onClick={() => socket.emit('update_settings', { targetScore: opt.value })}
+                      onClick={() => updateSettingsOptimistic({ targetScore: opt.value })}
                     >
                       {opt.label}
                     </button>
@@ -1223,7 +1279,7 @@ export default function App() {
                         type="button"
                         disabled={!isHost}
                         className={`score-target-btn tabular ${currentTimer === opt.value ? 'is-selected' : ''}`}
-                        onClick={() => socket.emit('update_settings', { roundTimer: opt.value })}
+                        onClick={() => updateSettingsOptimistic({ roundTimer: opt.value })}
                       >
                         {opt.label}
                       </button>
@@ -1307,7 +1363,7 @@ export default function App() {
                             type="button"
                             disabled={!isHost}
                             className={`mode-card ${sel ? 'is-selected' : ''}`}
-                            onClick={() => socket.emit('update_settings', { judgingMode: key })}
+                            onClick={() => updateSettingsOptimistic({ judgingMode: key })}
                           >
                             <div className="mode-card__top">
                               <span className="mode-card__name">
@@ -1325,7 +1381,16 @@ export default function App() {
                   <div>
                     <span className="field-label">Cartas & Regras da Casa</span>
                     <div className="list-group">
-                      <div className="rule-row">
+                      <div
+                        className="rule-row"
+                        style={isHost ? { cursor: 'pointer' } : undefined}
+                        onClick={() =>
+                          isHost &&
+                          updateSettingsOptimistic({
+                            includeBlankCards: !roomState.settings.includeBlankCards,
+                          })
+                        }
+                      >
                         <div>
                           <div className="rule-row__title">Cartas em Branco editáveis</div>
                           <div className="rule-row__desc">Inclui 3 cartas brancas livres para escrever na hora.</div>
@@ -1336,16 +1401,25 @@ export default function App() {
                           role="switch"
                           disabled={!isHost}
                           aria-checked={!!roomState.settings.includeBlankCards}
-                          onClick={() =>
-                            socket.emit('update_settings', {
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateSettingsOptimistic({
                               includeBlankCards: !roomState.settings.includeBlankCards,
-                            })
-                          }
+                            });
+                          }}
                         />
                       </div>
 
                       {HOUSE_RULES_META.map((rule) => (
-                        <div key={rule.key} className="rule-row">
+                        <div
+                          key={rule.key}
+                          className="rule-row"
+                          style={isHost ? { cursor: 'pointer' } : undefined}
+                          onClick={() =>
+                            isHost &&
+                            updateSettingsOptimistic({ [rule.key]: !roomState.settings[rule.key] })
+                          }
+                        >
                           <div>
                             <div className="rule-row__title">{rule.label}</div>
                             <div className="rule-row__desc">{rule.desc}</div>
@@ -1356,9 +1430,10 @@ export default function App() {
                             role="switch"
                             disabled={!isHost}
                             aria-checked={!!roomState.settings[rule.key]}
-                            onClick={() =>
-                              socket.emit('update_settings', { [rule.key]: !roomState.settings[rule.key] })
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateSettingsOptimistic({ [rule.key]: !roomState.settings[rule.key] });
+                            }}
                           />
                         </div>
                       ))}
@@ -1474,7 +1549,14 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="rule-row">
+                  <div
+                    className="rule-row"
+                    style={isHost ? { cursor: 'pointer' } : undefined}
+                    onClick={() =>
+                      isHost &&
+                      updateSettingsOptimistic({ smartCustomDeck: !roomState.settings.smartCustomDeck })
+                    }
+                  >
                     <div>
                       <div className="rule-row__title">Distribuição orgânica</div>
                       <div className="rule-row__desc">Prioriza cartas customizadas no início sem parecer forçado.</div>
@@ -1485,9 +1567,10 @@ export default function App() {
                       role="switch"
                       disabled={!isHost}
                       aria-checked={!!roomState.settings.smartCustomDeck}
-                      onClick={() =>
-                        socket.emit('update_settings', { smartCustomDeck: !roomState.settings.smartCustomDeck })
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateSettingsOptimistic({ smartCustomDeck: !roomState.settings.smartCustomDeck });
+                      }}
                     />
                   </div>
 
@@ -1559,7 +1642,7 @@ export default function App() {
             onSkipRound={() => socket.emit('skip_round', {})}
             onTriggerHappyEnding={() => socket.emit('trigger_happy_ending', {})}
             onRestartGame={() => socket.emit('restart_game', {})}
-            onUpdateTimer={(val) => socket.emit('update_settings', { roundTimer: val })}
+            onUpdateTimer={(val) => updateSettingsOptimistic({ roundTimer: val })}
           />
         )}
       </div>
@@ -1661,6 +1744,10 @@ export default function App() {
       : null;
 
   const handleFocusSubmission = (subId) => {
+    if (isMobileViewport) {
+      const node = submissionsStripRef.current?.querySelector(`[data-sub-id="${subId}"]`);
+      node?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
     if (isCzar && roomState.phase === 'JUDGING') {
       setLocalFocusedSubId(null);
       socket.emit('focus_submission', { submissionId: subId });
@@ -2481,7 +2568,7 @@ export default function App() {
           onSkipRound={() => socket.emit('skip_round', {})}
           onTriggerHappyEnding={() => socket.emit('trigger_happy_ending', {})}
           onRestartGame={() => socket.emit('restart_game', {})}
-          onUpdateTimer={(val) => socket.emit('update_settings', { roundTimer: val })}
+          onUpdateTimer={(val) => updateSettingsOptimistic({ roundTimer: val })}
         />
       )}
     </div>

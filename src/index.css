@@ -446,16 +446,22 @@ button {
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-/* Tactile Spring Switch */
+/* Apple HIG Switch — crisp white thumb, zero overshoot, zero dark-mode flash */
 .switch {
   position: relative;
-  width: 44px;
-  height: 25px;
+  width: 46px;
+  height: 26px;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--surface-pressed);
   border: 1px solid var(--hairline);
-  transition: background-color 0.28s var(--ease-smooth);
+  padding: 0;
+  transition: background-color 0.22s var(--ease-smooth), border-color 0.22s var(--ease-smooth);
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .switch::after {
@@ -463,19 +469,28 @@ button {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
-  transition: transform 0.32s var(--ease-spring), width 0.18s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24), 0 1px 1px rgba(0, 0, 0, 0.12);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 0.22s var(--ease-apple);
 }
 
-.switch:active::after { width: 22px; }
-.switch[aria-checked='true'] { background: var(--control-fill); border-color: transparent; }
-.switch[aria-checked='true']::after { transform: translateX(19px); }
-.switch[aria-checked='true']:active::after { transform: translateX(16px); }
-[data-theme='dark'] .switch[aria-checked='true']::after { background: #0c0c0e; }
+.switch[aria-checked='true'] {
+  background: #34c759;
+  border-color: transparent;
+}
+
+[data-theme='dark'] .switch[aria-checked='true'] {
+  background: #30d158;
+}
+
+.switch[aria-checked='true']::after {
+  transform: translate3d(20px, 0, 0);
+}
 
 .pill-tag {
   display: inline-flex;
@@ -692,16 +707,19 @@ button {
 .cah-card--white .cah-card__text.len-medium { font-size: 0.9rem;  line-height: 1.25; }
 .cah-card--white .cah-card__text.len-long   { font-size: 0.8rem;  line-height: 1.25; }
 .cah-card--white .cah-card__text.len-xlong  { font-size: 0.73rem; line-height: 1.22; }
+.cah-card--white .cah-card__text.len-xxlong { font-size: 0.68rem; line-height: 1.18; }
 
 .cah-card--size-hand.cah-card--white .cah-card__text.len-short  { font-size: 0.98rem; }
 .cah-card--size-hand.cah-card--white .cah-card__text.len-medium { font-size: 0.83rem; }
 .cah-card--size-hand.cah-card--white .cah-card__text.len-long   { font-size: 0.74rem; }
 .cah-card--size-hand.cah-card--white .cah-card__text.len-xlong  { font-size: 0.68rem; }
+.cah-card--size-hand.cah-card--white .cah-card__text.len-xxlong { font-size: 0.63rem; }
 
 .cah-card--black .cah-card__text            { font-size: 0.95rem; line-height: 1.32; }
 .cah-card--black .cah-card__text.len-short  { font-size: 1.12rem; line-height: 1.24; font-weight: 800; }
-.cah-card--black .cah-card__text.len-long   { font-size: 0.86rem; line-height: 1.28; }
-.cah-card--black .cah-card__text.len-xlong  { font-size: 0.78rem; line-height: 1.24; }
+.cah-card--black .cah-card__text.len-long   { font-size: 0.86rem; line-height: 1.26; }
+.cah-card--black .cah-card__text.len-xlong  { font-size: 0.77rem; line-height: 1.22; }
+.cah-card--black .cah-card__text.len-xxlong { font-size: 0.7rem;  line-height: 1.18; }
 
 .cah-blank {
   display: inline;
@@ -1833,9 +1851,14 @@ button {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
+    justify-content: space-evenly;
+    gap: 8px;
     padding-top: 2px;
+  }
+
+  .table-stage .cah-card--size-black {
+    height: clamp(192px, 30.5dvh, 254px);
+    width: auto;
   }
 
   .table-stage > section {
@@ -1845,7 +1868,7 @@ button {
 
   .submissions-strip {
     width: 100%;
-    padding: 10px calc(50% - 92px);
+    padding: 8px calc(50% - 88px);
     gap: 14px;
     scroll-snap-type: x mandatory;
     justify-content: flex-start;
@@ -1884,11 +1907,13 @@ button {
   .cah-card--white .cah-card__text.len-medium { font-size: 0.82rem; }
   .cah-card--white .cah-card__text.len-long   { font-size: 0.74rem; }
   .cah-card--white .cah-card__text.len-xlong  { font-size: 0.68rem; }
+  .cah-card--white .cah-card__text.len-xxlong { font-size: 0.63rem; line-height: 1.16; }
 
-  .cah-card--black .cah-card__text            { font-size: 0.8rem; line-height: 1.25; }
-  .cah-card--black .cah-card__text.len-short  { font-size: 0.9rem; }
-  .cah-card--black .cah-card__text.len-long   { font-size: 0.74rem; }
-  .cah-card--black .cah-card__text.len-xlong  { font-size: 0.68rem; }
+  .cah-card--black .cah-card__text            { font-size: 0.82rem; line-height: 1.24; }
+  .cah-card--black .cah-card__text.len-short  { font-size: 0.92rem; }
+  .cah-card--black .cah-card__text.len-long   { font-size: 0.76rem; line-height: 1.22; }
+  .cah-card--black .cah-card__text.len-xlong  { font-size: 0.7rem;  line-height: 1.19; }
+  .cah-card--black .cah-card__text.len-xxlong { font-size: 0.63rem; line-height: 1.16; }
 
   .winner-stamp {
     font-size: 0.68rem;
@@ -2016,7 +2041,11 @@ button {
 @media (max-width: 600px) and (max-height: 720px) {
   :root {
     --black-card-h: clamp(128px, 19.5dvh, 162px);
-    --table-card-h: clamp(164px, 26dvh, 202px);
+    --table-card-h: clamp(160px, 25dvh, 196px);
+  }
+
+  .table-stage .cah-card--size-black {
+    height: clamp(174px, 29dvh, 214px);
   }
 
   .status-bar {

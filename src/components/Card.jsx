@@ -46,8 +46,9 @@ export function getOpticalTypeClass(text) {
   const len = (text || '').trim().length;
   if (len <= 22) return 'len-short';
   if (len <= 58) return 'len-medium';
-  if (len <= 105) return 'len-long';
-  return 'len-xlong';
+  if (len <= 92) return 'len-long';
+  if (len <= 125) return 'len-xlong';
+  return 'len-xxlong';
 }
 
 function formatFill(ans, nextPart) {
