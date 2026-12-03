@@ -446,7 +446,7 @@ button {
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-/* Apple HIG Switch — crisp white thumb, zero overshoot, zero dark-mode flash */
+/* Apple HIG Switch — 100% monochrome IDV, constant crisp thumb, zero overshoot */
 .switch {
   position: relative;
   width: 46px;
@@ -454,7 +454,7 @@ button {
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--surface-pressed);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--hairline-strong);
   padding: 0;
   transition: background-color 0.22s var(--ease-smooth), border-color 0.22s var(--ease-smooth);
 }
@@ -473,19 +473,25 @@ button {
   height: 20px;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24), 0 1px 1px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.26), 0 1px 1px rgba(0, 0, 0, 0.12);
   transform: translate3d(0, 0, 0);
   will-change: transform;
   transition: transform 0.22s var(--ease-apple);
 }
 
 .switch[aria-checked='true'] {
-  background: #34c759;
-  border-color: transparent;
+  background: #111113;
+  border-color: #111113;
+}
+
+[data-theme='dark'] .switch {
+  background: #232329;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 [data-theme='dark'] .switch[aria-checked='true'] {
-  background: #30d158;
+  background: #6c6c78;
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
 .switch[aria-checked='true']::after {
@@ -720,6 +726,7 @@ button {
 .cah-card--black .cah-card__text.len-long   { font-size: 0.86rem; line-height: 1.26; }
 .cah-card--black .cah-card__text.len-xlong  { font-size: 0.77rem; line-height: 1.22; }
 .cah-card--black .cah-card__text.len-xxlong { font-size: 0.7rem;  line-height: 1.18; }
+.cah-card--black .cah-card__text.len-xxxlong { font-size: 0.64rem; line-height: 1.15; }
 
 .cah-blank {
   display: inline;
@@ -1779,8 +1786,8 @@ button {
 
 @media (max-width: 600px) {
   :root {
-    --black-card-h: clamp(142px, 21dvh, 196px);
-    --table-card-h: clamp(184px, 27.5dvh, 232px);
+    --black-card-h: clamp(198px, 30.5dvh, 272px);
+    --table-card-h: clamp(180px, 26.5dvh, 224px);
     --hand-card-h: clamp(148px, 20.5dvh, 176px);
   }
 
@@ -1830,23 +1837,47 @@ button {
     padding: 2px 4px;
   }
 
+  /* Compact Horizontal Table Pot Pill on Mobile -> gives maximum room to Black Card */
+  .table-pot {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-elevated);
+    border: 1px solid var(--hairline);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  }
+
+  .table-pot__slots {
+    gap: 5px;
+  }
+
   .pot-slot,
   .pot-card-landed {
-    height: 78px;
-    padding: 6px;
-    border-radius: 10px;
+    height: 30px;
+    padding: 2px;
+    border-radius: 5px;
+    font-size: 0;
   }
 
-  .pot-card-landed .cah-back__wordmark {
-    font-size: 0.42rem;
-    line-height: 1.05;
+  .pot-slot > span:last-child,
+  .pot-card-landed .cah-back__wordmark,
+  .pot-card-landed .cah-card__footer {
+    display: none;
   }
 
-  .pot-card-landed .cah-card__footer { display: none; }
-  .table-pot { gap: 5px; }
-  .table-pot__slots { gap: 8px; }
+  .pot-slot .avatar-dot {
+    width: 15px !important;
+    height: 15px !important;
+    font-size: 0.52rem !important;
+  }
 
-  /* 1. JUDGING / ROUND_END Vertical Stack + Centered Snap Carousel + Dots */
+  .table-pot__caption {
+    font-size: 0.74rem;
+  }
+
+  /* 1. JUDGING / ROUND_END Vertical Stack + Generous Black Card + Centered Snap Carousel */
   .table-stage {
     display: flex;
     flex-direction: column;
@@ -1857,7 +1888,7 @@ button {
   }
 
   .table-stage .cah-card--size-black {
-    height: clamp(192px, 30.5dvh, 254px);
+    height: clamp(212px, 33dvh, 282px);
     width: auto;
   }
 
@@ -1902,18 +1933,20 @@ button {
     background: var(--ink-primary);
   }
 
-  .cah-card { padding: 12px 11px 9px; border-radius: 13px; --fan-rot: 0deg !important; }
+  .cah-card { padding: 13px 12px 10px; border-radius: 13px; --fan-rot: 0deg !important; }
   .cah-card--white .cah-card__text.len-short  { font-size: 0.96rem; }
   .cah-card--white .cah-card__text.len-medium { font-size: 0.82rem; }
   .cah-card--white .cah-card__text.len-long   { font-size: 0.74rem; }
   .cah-card--white .cah-card__text.len-xlong  { font-size: 0.68rem; }
   .cah-card--white .cah-card__text.len-xxlong { font-size: 0.63rem; line-height: 1.16; }
 
-  .cah-card--black .cah-card__text            { font-size: 0.82rem; line-height: 1.24; }
-  .cah-card--black .cah-card__text.len-short  { font-size: 0.92rem; }
-  .cah-card--black .cah-card__text.len-long   { font-size: 0.76rem; line-height: 1.22; }
-  .cah-card--black .cah-card__text.len-xlong  { font-size: 0.7rem;  line-height: 1.19; }
-  .cah-card--black .cah-card__text.len-xxlong { font-size: 0.63rem; line-height: 1.16; }
+  .cah-card--black .cah-card__text             { font-size: 0.88rem; line-height: 1.24; }
+  .cah-card--black .cah-card__text.len-short   { font-size: 1.02rem; line-height: 1.2; }
+  .cah-card--black .cah-card__text.len-medium  { font-size: 0.88rem; line-height: 1.23; }
+  .cah-card--black .cah-card__text.len-long    { font-size: 0.82rem; line-height: 1.2; }
+  .cah-card--black .cah-card__text.len-xlong   { font-size: 0.74rem; line-height: 1.18; }
+  .cah-card--black .cah-card__text.len-xxlong  { font-size: 0.68rem; line-height: 1.15; }
+  .cah-card--black .cah-card__text.len-xxxlong { font-size: 0.62rem; line-height: 1.12; }
 
   .winner-stamp {
     font-size: 0.68rem;
@@ -2040,12 +2073,12 @@ button {
 /* 4. Short Mobile Screens (iPhone SE 667px / Mobile Browser with URL Bar Open) */
 @media (max-width: 600px) and (max-height: 720px) {
   :root {
-    --black-card-h: clamp(128px, 19.5dvh, 162px);
-    --table-card-h: clamp(160px, 25dvh, 196px);
+    --black-card-h: clamp(174px, 27dvh, 212px);
+    --table-card-h: clamp(160px, 24.5dvh, 194px);
   }
 
   .table-stage .cah-card--size-black {
-    height: clamp(174px, 29dvh, 214px);
+    height: clamp(188px, 30dvh, 224px);
   }
 
   .status-bar {
@@ -2055,44 +2088,6 @@ button {
   .choosing-centerpiece {
     gap: 6px;
     padding: 4px 4px;
-  }
-
-  .table-pot {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    padding: 5px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-elevated);
-    border: 1px solid var(--hairline);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  }
-
-  .table-pot__slots {
-    gap: 4px;
-  }
-
-  .pot-slot,
-  .pot-card-landed {
-    height: 28px;
-    padding: 2px;
-    border-radius: 5px;
-    font-size: 0;
-  }
-
-  .pot-slot > span:last-child,
-  .pot-card-landed .cah-back__wordmark {
-    display: none;
-  }
-
-  .pot-slot .avatar-dot {
-    width: 14px !important;
-    height: 14px !important;
-    font-size: 0.5rem !important;
-  }
-
-  .table-pot__caption {
-    font-size: 0.72rem;
   }
 }
 

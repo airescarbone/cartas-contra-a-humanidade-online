@@ -346,9 +346,22 @@ export default function App() {
     setEditingBlankId(null);
   }, [roomState?.round, roomState?.phase]);
 
+  const ignoreScrollSyncUntilRef = useRef(0);
+
   useEffect(() => {
+    const fid = roomState?.focusedSubmissionId;
     setLocalFocusedSubId(null);
-  }, [roomState?.focusedSubmissionId]);
+    if (!fid || roomState?.phase !== 'JUDGING') return;
+    ignoreScrollSyncUntilRef.current = Date.now() + 600;
+    const timer = setTimeout(() => {
+      const strip = submissionsStripRef.current;
+      const target = strip?.querySelector(`[data-sub-id="${fid}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }, 45);
+    return () => clearTimeout(timer);
+  }, [roomState?.focusedSubmissionId, roomState?.phase]);
 
   // Auto-open "?" guide on Round 1 of a mode
   useEffect(() => {
@@ -374,7 +387,7 @@ export default function App() {
     }
   }, [roomState?.round, roomState?.phase, isCzar]);
 
-  // Mobile Center-Distance Scroll Sync on Judging Carousel (guarantees center card is ALWAYS active!)
+  // Mobile Center-Distance Scroll Sync on Judging Carousel (guarantees center card is ALWAYS active on swipe!)
   useEffect(() => {
     if (!isMobileViewport || roomState?.phase !== 'JUDGING') return;
     const strip = submissionsStripRef.current;
@@ -383,6 +396,7 @@ export default function App() {
     let rafId = null;
     const syncCenterCard = () => {
       rafId = null;
+      if (Date.now() < ignoreScrollSyncUntilRef.current) return;
       const stripRect = strip.getBoundingClientRect();
       const centerX = stripRect.left + stripRect.width / 2;
       let closestId = null;
@@ -405,19 +419,17 @@ export default function App() {
     };
 
     const onScroll = () => {
+      if (Date.now() < ignoreScrollSyncUntilRef.current) return;
       if (rafId !== null) return;
       rafId = requestAnimationFrame(syncCenterCard);
     };
 
-    // Sync immediately on mount / reveal change
-    const initTimer = setTimeout(syncCenterCard, 60);
     strip.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      clearTimeout(initTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       strip.removeEventListener('scroll', onScroll);
     };
-  }, [isMobileViewport, roomState?.phase, roomState?.submissions]);
+  }, [isMobileViewport, roomState?.phase]);
 
   // Toast notifications for activity log & subtle sounds
   useEffect(() => {
