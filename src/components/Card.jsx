@@ -74,7 +74,8 @@ export function BlackCard({
   if (!card) return null;
 
   const combinedText = card.text + ' ' + previewAnswers.filter(Boolean).join(' ');
-  const lenClass = getOpticalTypeClass(combinedText);
+  const effectiveLen = combinedText.trim().length + (badgeLabel ? 46 : 0);
+  const lenClass = getOpticalTypeClass('x'.repeat(effectiveLen));
 
   const renderTextWithBlanks = () => {
     const parts = card.text.split('______');

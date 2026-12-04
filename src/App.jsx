@@ -95,6 +95,8 @@ export default function App() {
   const [showModeHelper, setShowModeHelper] = useState(false);
   const [isFirstRoundIntro, setIsFirstRoundIntro] = useState(false);
   const [showLogModal, setShowLogModal] = useState(false);
+  const [showScoreboard, setShowScoreboard] = useState(false);
+  const [gregoActiveIdx, setGregoActiveIdx] = useState(0);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -112,8 +114,15 @@ export default function App() {
   const [editingBlankId, setEditingBlankId] = useState(null);
   const [czarBannerRound, setCzarBannerRound] = useState(0);
   const [reconnectedFlash, setReconnectedFlash] = useState(false);
+  const [touchDrag, setTouchDrag] = useState(null); // { card, x, y, overTarget }
   const wasDisconnectedInRoomRef = useRef(false);
   const lastTimerTickSecRef = useRef(null);
+  const toastTimerRef = useRef(null);
+  const blackTargetRef = useRef(null);
+  const potTargetRef = useRef(null);
+  const gregoStripRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const suppressNextClickRef = useRef(0);
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -431,16 +440,24 @@ export default function App() {
     };
   }, [isMobileViewport, roomState?.phase]);
 
-  // Toast notifications for activity log & subtle sounds
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Toast notifications for activity log (never cancelled by subsequent room_state updates)
   useEffect(() => {
     if (!roomState) return;
     const latestLog = roomState.activityLog?.[0];
     if (latestLog && latestLog.id !== lastLogIdRef.current) {
       if (lastLogIdRef.current !== null && roomState.phase !== 'LOBBY') {
         setToastText(latestLog.text);
-        const timer = setTimeout(() => setToastText(''), 3400);
-        lastLogIdRef.current = latestLog.id;
-        return () => clearTimeout(timer);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+          setToastText('');
+          toastTimerRef.current = null;
+        }, 3400);
       }
       lastLogIdRef.current = latestLog.id;
     }
@@ -628,6 +645,7 @@ export default function App() {
     (mode === 'MENTE_SUJA' ? isTarget : !isCzar);
 
   const selectCardForPlay = (cardId, forceAdd = false) => {
+    if (!forceAdd && Date.now() < suppressNextClickRef.current) return;
     const card = roomState?.myHand?.find((c) => c.id === cardId);
     haptic(8);
     playCardTap(soundEnabled);
@@ -827,14 +845,15 @@ export default function App() {
     return (
       <main className="home-shell anim-view">
         <header className="home-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <div className="home-topbar__brand">
             <CahLogoIcon variant={theme === 'dark' ? 'black' : 'white'} size={20} />
-            <span style={{ fontWeight: 700, fontSize: '0.9rem', letterSpacing: '-0.02em' }}>
-              Cartas Contra a Humanidade
-            </span>
+            <span className="home-topbar__title">Cartas Contra a Humanidade</span>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span className="pill-tag">{connected ? '● Online' : '○ Conectando...'}</span>
+          <div className="home-topbar__actions">
+            <span className="pill-tag home-topbar__status">
+              <span className="home-status-full">{connected ? '● Online' : '○ Conectando...'}</span>
+              <span className="home-status-compact">{connected ? '● Online' : '○ ...'}</span>
+            </span>
             <button type="button" className="btn btn-subtle btn-sm" onClick={() => setShowRules(true)}>
               <Icon name="book" /> Regras
             </button>
@@ -861,7 +880,7 @@ export default function App() {
               </div>
             </div>
             <div className="home-eyebrow">
-              <span className="pill-tag pill-tag--solid">Edição Online PT-BR</span>
+              <span className="pill-tag pill-tag--solid" style={{ whiteSpace: 'nowrap' }}>Edição Online PT-BR</span>
               <span className="tabular">670 cartas · 2 a 12 jogadores</span>
             </div>
             <h1 className="home-title">Um jogo de festa para pessoas horríveis.</h1>
@@ -1284,7 +1303,7 @@ export default function App() {
               {mode === 'CLASSIC' && (
                 <div style={{ marginTop: 16 }}>
                   <label className="field-label">Timer da Rodada (Clássico · alterável no Admin)</label>
-                  <div className="score-target-row" style={{ flexWrap: 'wrap' }}>
+                  <div className="score-target-row timer-target-row">
                     {ROUND_TIMER_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
@@ -1293,7 +1312,7 @@ export default function App() {
                         className={`score-target-btn tabular ${currentTimer === opt.value ? 'is-selected' : ''}`}
                         onClick={() => updateSettingsOptimistic({ roundTimer: opt.value })}
                       >
-                        {opt.label}
+                        {opt.value === 0 && isMobileViewport ? '∞' : opt.label}
                       </button>
                     ))}
                   </div>
@@ -1307,7 +1326,7 @@ export default function App() {
               </div>
             )}
 
-            <div style={{ marginTop: 14, flexShrink: 0 }}>
+            <div className="lobby-desktop-cta" style={{ marginTop: 14, flexShrink: 0 }}>
               {isHost ? (
                 <button
                   type="button"
@@ -1598,23 +1617,19 @@ export default function App() {
                     }}
                   >
                     <span>Salvar ou reutilizar baralho:</span>
-                    <div style={{ display: 'flex', gap: 12 }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
                       <button
                         type="button"
+                        className="btn btn-subtle btn-sm"
                         onClick={handleExportCustomDeck}
                         disabled={roomState.customWhiteCount + roomState.customBlackCount === 0}
-                        style={{
-                          textDecoration: 'underline',
-                          fontWeight: 600,
-                          opacity: roomState.customWhiteCount + roomState.customBlackCount === 0 ? 0.35 : 1,
-                        }}
                       >
                         Exportar .json
                       </button>
                       <button
                         type="button"
+                        className="btn btn-subtle btn-sm"
                         onClick={() => fileInputRef.current?.click()}
-                        style={{ textDecoration: 'underline', fontWeight: 600 }}
                       >
                         Importar .json
                       </button>
@@ -1632,6 +1647,27 @@ export default function App() {
             </div>
           </section>
         </main>
+
+        {/* Mobile Sticky Start Game CTA in Lobby */}
+        <div className="lobby-mobile-cta">
+          {isHost ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%' }}
+              disabled={connectedCount < minPlayers || tooManyFor2P}
+              onClick={handleStartGame}
+            >
+              {tooManyFor2P
+                ? 'Este modo suporta apenas 2 jogadores'
+                : connectedCount < minPlayers
+                ? `Aguardando mais ${minPlayers - connectedCount} jogador(es)...`
+                : 'Iniciar Partida'}
+            </button>
+          ) : (
+            <div className="lobby-mobile-cta__wait">Aguardando o anfitrião iniciar...</div>
+          )}
+        </div>
 
         {inviteModal}
         {mobileMenuModal}
@@ -1806,66 +1842,127 @@ export default function App() {
         </div>
       )}
 
-      <main className="game-viewport">
-        {/* Live Social Presence Pills + Match Point */}
-        <div className="score-strip">
-          {roomState.players.map((p) => {
-            const isRole = p.isCzar || p.isTarget;
-            const isWinnerNow = roomState.phase === 'ROUND_END' && roomState.lastWinner?.playerId === p.id;
-            const isMatchPoint = targetScore > 0 && p.score === targetScore - 1;
+      <main className={`game-viewport ${roomState.phase === 'CHOOSING' && canChooseNow && peekCard ? 'has-peek-open' : ''}`}>
+        {/* Live Social Presence & No-Scroll Mobile Scoreboard */}
+        {(() => {
+          const totalScoreItems =
+            roomState.players.length +
+            (roomState.settings.randoCardrissian ? 1 : 0) +
+            (mode === 'FRANKENSTEIN' ? 1 : 0);
+
+          if (isMobileViewport && totalScoreItems > 3) {
+            const ranked = [...roomState.players].sort((a, b) => b.score - a.score);
+            const leader = ranked[0];
+            const myRankIdx = ranked.findIndex((p) => p.id === myPlayerId);
+            const me = myRankIdx >= 0 ? ranked[myRankIdx] : null;
+            const rolePlayer = roomState.players.find((p) => p.isCzar || p.isTarget);
+            const readyCount = roomState.players.filter((p) => !p.isCzar && !p.isTarget && p.hasSubmitted).length;
+            const totalResp = roomState.players.filter((p) => !p.isCzar && !p.isTarget && p.connected).length;
+
             return (
-              <div
-                key={p.id}
-                className={`presence-pill tabular ${isRole ? 'is-czar' : ''} ${
-                  isWinnerNow ? 'is-celebrating' : ''
-                } ${isMatchPoint ? 'is-match-point' : ''}`}
-                style={!p.connected ? { opacity: 0.45 } : undefined}
+              <button
+                type="button"
+                className="score-summary-bar tabular"
+                onClick={() => setShowScoreboard(true)}
+                aria-label="Abrir placar completo"
               >
-                <span className="presence-avatar">{p.name[0]?.toUpperCase()}</span>
-                <span>{p.name}</span>
-                <span className="presence-score">· {p.score}</span>
-                {isMatchPoint && (
-                  <span className="mp-badge" title="Match Point — a 1 ponto de vencer!">
-                    MP
-                  </span>
-                )}
-                <span className="presence-status">
-                  {isRole ? (
-                    <span title={p.isTarget ? 'Alvo' : 'Juiz'}>
-                      <Icon name="crown" small />
+                <span className="score-summary-bar__items">
+                  {me && (
+                    <span className="score-summary-chip is-me">
+                      #{myRankIdx + 1} Você · <strong>{me.score}</strong>
                     </span>
-                  ) : roomState.phase === 'CHOOSING' && p.connected ? (
-                    p.hasSubmitted ? (
-                      <span className="presence-check" title="Pronto">
-                        <Icon name="check" small />
-                      </span>
-                    ) : (
-                      <span className="think-dots" title="Escolhendo">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    )
-                  ) : null}
+                  )}
+                  {leader && leader.id !== myPlayerId && (
+                    <span className="score-summary-chip">
+                      1º {leader.name} · <strong>{leader.score}</strong>
+                    </span>
+                  )}
+                  {rolePlayer && (
+                    <span className="score-summary-chip is-role">
+                      <Icon name="crown" small /> {rolePlayer.id === myPlayerId ? 'Você' : rolePlayer.name}
+                    </span>
+                  )}
+                  {roomState.phase === 'CHOOSING' && totalResp > 0 && (
+                    <span className="score-summary-chip">
+                      {readyCount}/{totalResp} ✓
+                    </span>
+                  )}
                 </span>
-              </div>
+                <span className="score-summary-bar__cta">
+                  Placar ({roomState.players.length}) ▾
+                </span>
+              </button>
             );
-          })}
+          }
 
-          {roomState.settings.randoCardrissian && (
-            <div className="presence-pill tabular">
-              <span className="presence-avatar">R</span>
-              <span>Rando</span>
-              <span className="presence-score">· {roomState.randoScore}</span>
-            </div>
-          )}
+          return (
+            <div
+              className={`score-strip ${isMobileViewport ? 'score-strip--fit' : ''}`}
+              onClick={isMobileViewport ? () => setShowScoreboard(true) : undefined}
+              role={isMobileViewport ? 'button' : undefined}
+              tabIndex={isMobileViewport ? 0 : undefined}
+              title={isMobileViewport ? 'Toque para ver o placar detalhado' : undefined}
+            >
+              {roomState.players.map((p) => {
+                const isRole = p.isCzar || p.isTarget;
+                const isWinnerNow = roomState.phase === 'ROUND_END' && roomState.lastWinner?.playerId === p.id;
+                const isMatchPoint = targetScore > 0 && p.score === targetScore - 1;
+                return (
+                  <div
+                    key={p.id}
+                    className={`presence-pill tabular ${isRole ? 'is-czar' : ''} ${
+                      isWinnerNow ? 'is-celebrating' : ''
+                    } ${isMatchPoint ? 'is-match-point' : ''}`}
+                    style={!p.connected ? { opacity: 0.45 } : undefined}
+                  >
+                    <span className="presence-avatar">{p.name[0]?.toUpperCase()}</span>
+                    <span className="presence-name">{p.name}</span>
+                    <span className="presence-score">· {p.score}</span>
+                    {isMatchPoint && (
+                      <span className="mp-badge" title="Match Point — a 1 ponto de vencer!">
+                        MP
+                      </span>
+                    )}
+                    <span className="presence-status">
+                      {isRole ? (
+                        <span title={p.isTarget ? 'Alvo' : 'Juiz'}>
+                          <Icon name="crown" small />
+                        </span>
+                      ) : roomState.phase === 'CHOOSING' && p.connected ? (
+                        p.hasSubmitted ? (
+                          <span className="presence-check" title="Pronto">
+                            <Icon name="check" small />
+                          </span>
+                        ) : (
+                          <span className="think-dots" title="Escolhendo">
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                        )
+                      ) : null}
+                    </span>
+                  </div>
+                );
+              })}
 
-          {mode === 'FRANKENSTEIN' && (
-            <div className="presence-pill is-czar tabular">
-              <span>Obras-Primas · {roomState.coopScore}</span>
+              {roomState.settings.randoCardrissian && (
+                <div className="presence-pill tabular">
+                  <span className="presence-avatar">R</span>
+                  <span className="presence-name">Rando</span>
+                  <span className="presence-score">· {roomState.randoScore}</span>
+                </div>
+              )}
+
+              {mode === 'FRANKENSTEIN' && (
+                <div className="presence-pill is-czar tabular">
+                  <span className="presence-name">{isMobileViewport ? 'Coop' : 'Obras-Primas'}</span>
+                  <span className="presence-score">· {roomState.coopScore}</span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()}
 
         {/* Status Bar + Live Classic Timer + 2px Progress Hairline */}
         {roomState.phase !== 'GAME_END' && (
@@ -1965,7 +2062,19 @@ export default function App() {
         ) : roomState.phase === 'CHOOSING' ? (
           /* Centered Spatial Centerpiece + PC Drag-and-Drop Table Pot */
           <div className="choosing-centerpiece">
-            <div className="centerpiece-black-wrap">
+            <div
+              ref={blackTargetRef}
+              className={`centerpiece-black-wrap ${
+                draggingCardId || touchDrag ? 'is-drop-ready' : ''
+              } ${isDragOverPot || touchDrag?.overTarget ? 'is-drop-hover' : ''}`}
+              onDragOver={(e) => {
+                if (!canChooseNow || rebootMode) return;
+                e.preventDefault();
+                if (!isDragOverPot) setIsDragOverPot(true);
+              }}
+              onDragLeave={() => setIsDragOverPot(false)}
+              onDrop={handleDropOnPot}
+            >
               <div className="deck-stack-shadow" />
               <BlackCard
                 card={activeBlackCard}
@@ -1983,8 +2092,9 @@ export default function App() {
             </div>
 
             <div
-              className={`table-pot ${draggingCardId ? 'is-drag-ready' : ''} ${
-                isDragOverPot ? 'is-drag-over' : ''
+              ref={potTargetRef}
+              className={`table-pot ${draggingCardId || touchDrag ? 'is-drag-ready' : ''} ${
+                isDragOverPot || touchDrag?.overTarget ? 'is-drag-over' : ''
               }`}
               onDragOver={(e) => {
                 if (!canChooseNow || rebootMode) return;
@@ -2047,46 +2157,80 @@ export default function App() {
             </div>
           </div>
         ) : mode === 'PRESENTE_DE_GREGO' && (roomState.phase === 'JUDGING' || roomState.phase === 'ROUND_END') ? (
-          <div className="submissions-strip grego-strip">
-            {roomState.submissions.map((sub) => {
-              const isWinner = roomState.lastWinner?.submissionId === sub.id;
-              return (
-                <div key={sub.id} className={`sub-bundle anim-flip ${isWinner ? 'is-winner' : ''}`}>
-                  <div className="sub-cards-row">
-                    <BlackCard
-                      card={sub.blackCard}
-                      previewAnswers={(sub.cards || []).map((c) => c.text)}
-                      badgeLabel={roomState.gregoSwapped ? 'TROCADA!' : 'MANTIDA'}
-                    />
-                  </div>
-                  {roomState.phase === 'JUDGING' && (
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${roomState.myVote === sub.id ? 'btn-primary' : 'btn-secondary'}`}
-                      disabled={!!roomState.myVote}
-                      onClick={() => socket.emit('cast_vote', { submissionId: sub.id })}
-                    >
-                      {roomState.myVote === sub.id ? 'Seu Voto ✓' : 'Mais absurda!'}
-                    </button>
-                  )}
-                  {roomState.phase === 'ROUND_END' && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        padding: '2px 4px',
-                      }}
-                    >
-                      <span>{sub.playerName}</span>
-                      {isWinner && <span className="pill-tag pill-tag--solid">Vencedora</span>}
+          <div className="grego-stage">
+            <div
+              ref={gregoStripRef}
+              className="submissions-strip grego-strip"
+              onScroll={(e) => {
+                const strip = e.currentTarget;
+                const center = strip.scrollLeft + strip.clientWidth / 2;
+                let closest = 0;
+                let bestDist = Infinity;
+                Array.from(strip.children).forEach((child, idx) => {
+                  const dist = Math.abs(child.offsetLeft + child.offsetWidth / 2 - center);
+                  if (dist < bestDist) {
+                    bestDist = dist;
+                    closest = idx;
+                  }
+                });
+                setGregoActiveIdx(closest);
+              }}
+            >
+              {roomState.submissions.map((sub) => {
+                const isWinner = roomState.lastWinner?.submissionId === sub.id;
+                return (
+                  <div key={sub.id} className={`sub-bundle anim-flip ${isWinner ? 'is-winner' : ''}`}>
+                    <div className="sub-cards-row">
+                      <BlackCard
+                        card={sub.blackCard}
+                        previewAnswers={(sub.cards || []).map((c) => c.text)}
+                        badgeLabel={roomState.gregoSwapped ? 'TROCADA!' : 'MANTIDA'}
+                      />
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                    {roomState.phase === 'JUDGING' && (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${roomState.myVote === sub.id ? 'btn-primary' : 'btn-secondary'}`}
+                        disabled={!!roomState.myVote}
+                        onClick={() => socket.emit('cast_vote', { submissionId: sub.id })}
+                      >
+                        {roomState.myVote === sub.id ? 'Seu Voto ✓' : 'Mais absurda!'}
+                      </button>
+                    )}
+                    {roomState.phase === 'ROUND_END' && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          width: '100%',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          padding: '2px 4px',
+                        }}
+                      >
+                        <span>{sub.playerName}</span>
+                        {isWinner && <span className="pill-tag pill-tag--solid">Vencedora</span>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {roomState.submissions.length > 1 && (
+              <div className="carousel-dots" aria-hidden="true">
+                {roomState.submissions.map((sub, idx) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={`carousel-dot ${gregoActiveIdx === idx ? 'is-active' : ''}`}
+                    onClick={() => {
+                      const el = gregoStripRef.current?.children[idx];
+                      el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           /* JUDGING / ROUND_END: Desktop Split Stage / Mobile Vertical Stack + Snap Carousel + Dots */
@@ -2097,8 +2241,8 @@ export default function App() {
 
             <section style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               {mode === 'FRANKENSTEIN' ? (
-                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
-                  <div className="submissions-strip" style={{ height: 'auto' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10, width: '100%' }}>
+                  <div className="frankenstein-pair">
                     {roomState.submissions.map((sub, idx) => (
                       <div key={sub.id} className="sub-bundle anim-flip">
                         <div className="sub-cards-row">
@@ -2120,7 +2264,7 @@ export default function App() {
                         disabled={!!roomState.myVote}
                         onClick={() => socket.emit('cast_vote', { submissionId: 'GENIAL' })}
                       >
-                        Obra-Prima! (+1 pt)
+                        {isMobileViewport ? 'Obra-Prima (+1)' : 'Obra-Prima! (+1 pt)'}
                       </button>
                       <button
                         type="button"
@@ -2128,7 +2272,7 @@ export default function App() {
                         disabled={!!roomState.myVote}
                         onClick={() => socket.emit('cast_vote', { submissionId: 'DESASTRE' })}
                       >
-                        Desastre (0 pts)
+                        {isMobileViewport ? 'Desastre (0)' : 'Desastre (0 pts)'}
                       </button>
                     </div>
                   )}
@@ -2137,19 +2281,22 @@ export default function App() {
                 <>
                   <div
                     ref={submissionsStripRef}
-                    className={`submissions-strip ${hasSpotlight ? 'has-spotlight' : ''}`}
+                    className={`submissions-strip ${hasSpotlight ? 'has-spotlight' : ''} ${
+                      roomState.submissions.some((s) => (s.cards?.length || 0) > 1) ? 'is-multi-card' : ''
+                    }`}
                   >
                     {roomState.submissions.map((sub, idx) => {
                       const isWinner = roomState.lastWinner?.submissionId === sub.id;
                       const isFocused = roomState.phase === 'JUDGING' && activeFocusedSubId === sub.id;
                       const rankIndex = rankingIds.indexOf(sub.id);
+                      const isMulti = (sub.cards?.length || 0) > 1;
 
                       return (
                         <div
                           key={sub.id}
                           data-sub-id={sub.id}
                           data-revealed={String(!!sub.revealed)}
-                          className={`sub-bundle ${isWinner ? 'is-winner' : ''} ${isFocused ? 'is-focused' : ''}`}
+                          className={`sub-bundle ${isMulti ? 'is-multi-card' : ''} ${isWinner ? 'is-winner' : ''} ${isFocused ? 'is-focused' : ''}`}
                           style={sub.eliminated ? { opacity: 0.28 } : undefined}
                         >
                           {sub.revealed ? (
@@ -2322,8 +2469,8 @@ export default function App() {
 
           <div className="hand-dock__head">
             <span className="hand-dock__title tabular">
-              Sua Mão ({totalHand})
-              {!rebootMode && totalNeeded > 1 && ` · Escolha ${totalNeeded} em ordem`}
+              {isMobileViewport ? `Mão (${totalHand})` : `Sua Mão (${totalHand})`}
+              {!rebootMode && totalNeeded > 1 && (isMobileViewport ? ` · ${totalNeeded}x` : ` · Escolha ${totalNeeded} em ordem`)}
             </span>
 
             <div className="hand-dock__actions">
@@ -2339,7 +2486,7 @@ export default function App() {
                       setSelectedIds([]);
                     }}
                   >
-                    {gambleMode ? 'Apostando 1pt ✓' : 'Apostar 1pt'}
+                    {gambleMode ? (isMobileViewport ? 'Aposta ✓' : 'Apostando 1pt ✓') : isMobileViewport ? 'Apostar' : 'Apostar 1pt'}
                   </button>
                 )}
 
@@ -2353,7 +2500,7 @@ export default function App() {
                     setSelectedIds([]);
                   }}
                 >
-                  {rebootMode ? 'Cancelar' : 'Trocar (-1pt)'}
+                  {rebootMode ? 'Cancelar' : isMobileViewport ? 'Trocar' : 'Trocar (-1pt)'}
                 </button>
               )}
 
@@ -2400,13 +2547,81 @@ export default function App() {
                 const fanY = Math.round(Math.abs(norm) * Math.abs(norm) * 6);
                 const tossingThis = isTossing && order > 0;
 
+                const isTouchDraggingThis = touchDrag?.card?.id === card.id;
+
+                const isPointOverDrop = (cx, cy) => {
+                  const pad = 28;
+                  for (const el of [blackTargetRef.current, potTargetRef.current]) {
+                    if (!el) continue;
+                    const r = el.getBoundingClientRect();
+                    if (
+                      cx >= r.left - pad &&
+                      cx <= r.right + pad &&
+                      cy >= r.top - pad &&
+                      cy <= r.bottom + pad
+                    ) {
+                      return true;
+                    }
+                  }
+                  return false;
+                };
+
                 return (
                   <div
                     key={card.id}
                     className={`hand-slot ${order > 0 ? 'is-selected-slot' : ''} ${
                       tossingThis ? 'is-tossing' : ''
-                    }`}
+                    } ${isTouchDraggingThis ? 'is-touch-dragging' : ''}`}
                     style={{ '--fan-y': `${fanY}px` }}
+                    onTouchStart={(e) => {
+                      if (!isMobileViewport || !canChooseNow || rebootMode || card.isBlank || e.touches.length !== 1) return;
+                      const t = e.touches[0];
+                      touchStartRef.current = {
+                        card,
+                        startX: t.clientX,
+                        startY: t.clientY,
+                        active: false,
+                      };
+                    }}
+                    onTouchMove={(e) => {
+                      const ts = touchStartRef.current;
+                      if (!ts || ts.card.id !== card.id || e.touches.length !== 1) return;
+                      const t = e.touches[0];
+                      const dx = t.clientX - ts.startX;
+                      const dy = t.clientY - ts.startY;
+                      if (!ts.active) {
+                        if (dy < -12 || Math.hypot(dx, dy) > 18) {
+                          ts.active = true;
+                          haptic(6);
+                        } else {
+                          return;
+                        }
+                      }
+                      setTouchDrag({
+                        card,
+                        x: t.clientX,
+                        y: t.clientY,
+                        overTarget: isPointOverDrop(t.clientX, t.clientY),
+                      });
+                    }}
+                    onTouchEnd={(e) => {
+                      const ts = touchStartRef.current;
+                      touchStartRef.current = null;
+                      if (!ts || !ts.active) return;
+                      suppressNextClickRef.current = Date.now() + 300;
+                      const t = e.changedTouches[0];
+                      const dropped = t ? isPointOverDrop(t.clientX, t.clientY) : false;
+                      setTouchDrag(null);
+                      if (dropped) {
+                        haptic(14);
+                        playCardFlip(soundEnabled);
+                        selectCardForPlay(card.id, true);
+                      }
+                    }}
+                    onTouchCancel={() => {
+                      touchStartRef.current = null;
+                      setTouchDrag(null);
+                    }}
                   >
                     <WhiteCard
                       card={card}
@@ -2446,6 +2661,16 @@ export default function App() {
               })}
             </div>
           </div>
+
+          {touchDrag && (
+            <div
+              className="touch-drag-ghost"
+              style={{ left: `${touchDrag.x}px`, top: `${touchDrag.y}px` }}
+              aria-hidden="true"
+            >
+              <WhiteCard card={touchDrag.card} sizeClass="cah-card--size-hand" />
+            </div>
+          )}
         </section>
       )}
 
@@ -2550,6 +2775,84 @@ export default function App() {
         />
       )}
 
+      {showScoreboard && (
+        <BottomSheet onClose={() => setShowScoreboard(false)}>
+          <div className="sheet__head">
+            <div>
+              <h2 className="sheet__title">Placar da Partida</h2>
+              <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: 2 }} className="tabular">
+                Rodada {roomState.round} · {targetScore > 0 ? `Meta: ${targetScore} pts` : 'Modo Infinito'}
+              </div>
+            </div>
+            <button type="button" className="btn-icon" onClick={() => setShowScoreboard(false)} aria-label="Fechar">
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="list-group">
+            {[...roomState.players]
+              .sort((a, b) => b.score - a.score)
+              .map((p, idx) => {
+                const isRole = p.isCzar || p.isTarget;
+                const isMatchPoint = targetScore > 0 && p.score === targetScore - 1;
+                return (
+                  <div
+                    key={p.id}
+                    className={`list-row ${p.id === myPlayerId ? 'list-row--me' : ''}`}
+                    style={!p.connected ? { opacity: 0.45 } : undefined}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                      <strong className="tabular" style={{ minWidth: 22, color: 'var(--ink-secondary)' }}>
+                        #{idx + 1}
+                      </strong>
+                      <span className="avatar-dot">{p.name[0]?.toUpperCase()}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700 }}>{p.name}</span>
+                          {p.id === myPlayerId && <span className="pill-tag">Você</span>}
+                          {isRole && (
+                            <span className="pill-tag pill-tag--solid">
+                              <Icon name="crown" small /> {p.isTarget ? 'Alvo' : 'Juiz'}
+                            </span>
+                          )}
+                          {isMatchPoint && <span className="mp-badge">MP</span>}
+                        </div>
+                        {!p.connected ? (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--ink-tertiary)' }}>Offline</div>
+                        ) : roomState.phase === 'CHOOSING' && !isRole ? (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--ink-secondary)' }}>
+                            {p.hasSubmitted ? 'Carta enviada ✓' : 'Escolhendo...'}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                    <span className="pill-tag pill-tag--solid tabular" style={{ flexShrink: 0 }}>
+                      {p.score} {p.score === 1 ? 'pt' : 'pts'}
+                    </span>
+                  </div>
+                );
+              })}
+
+            {roomState.settings.randoCardrissian && (
+              <div className="list-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <strong style={{ minWidth: 22, color: 'var(--ink-secondary)' }}>—</strong>
+                  <span className="avatar-dot">R</span>
+                  <span style={{ fontWeight: 700 }}>Rando Cardrissian (Bot)</span>
+                </div>
+                <span className="pill-tag tabular">{roomState.randoScore} pts</span>
+              </div>
+            )}
+
+            {mode === 'FRANKENSTEIN' && (
+              <div className="list-row list-row--me">
+                <span style={{ fontWeight: 700 }}>Obras-Primas (Coop)</span>
+                <span className="pill-tag pill-tag--solid tabular">{roomState.coopScore} pts</span>
+              </div>
+            )}
+          </div>
+        </BottomSheet>
+      )}
+
       {showLogModal && (
         <BottomSheet onClose={() => setShowLogModal(false)}>
           <div className="sheet__head">
@@ -2579,7 +2882,10 @@ export default function App() {
           onTransferHost={(id) => socket.emit('transfer_host', { targetPlayerId: id })}
           onSkipRound={() => socket.emit('skip_round', {})}
           onTriggerHappyEnding={() => socket.emit('trigger_happy_ending', {})}
-          onRestartGame={() => socket.emit('restart_game', {})}
+          onRestartGame={() => {
+            socket.emit('restart_game', {});
+            setShowAdmin(false);
+          }}
           onUpdateTimer={(val) => updateSettingsOptimistic({ roundTimer: val })}
         />
       )}

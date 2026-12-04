@@ -11,6 +11,14 @@ export function BottomSheet({ onClose, children }) {
     if (!el || el.scrollTop > 2) return;
     // Don't hijack drag when user is interacting inside a textarea/input
     if (e.target.closest('textarea, input, select')) return;
+    // Don't hijack drag if a nested scrollable container (e.g. .custom-list-scroll) is scrolled down
+    let node = e.target;
+    while (node && node !== el) {
+      if (node.scrollHeight > node.clientHeight + 2 && node.scrollTop > 2) {
+        return;
+      }
+      node = node.parentElement;
+    }
     dragStartYRef.current = e.touches[0].clientY;
     setIsDragging(true);
   };

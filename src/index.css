@@ -1798,25 +1798,90 @@ button {
   }
 
   .home-shell { padding: 14px; }
+  .home-topbar { gap: 8px; }
+  .home-topbar__title {
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .home-status-full { display: none; }
+  .home-status-compact { display: inline; }
   .home-title { font-size: clamp(1.85rem, 8vw, 2.35rem); margin-bottom: 10px; }
   .home-subtitle { font-size: 0.88rem; margin-bottom: 14px; }
   .home-card-panel { padding: 18px; }
 
   .mode-cards-grid { grid-template-columns: 1fr; }
 
-  .game-viewport { padding: 6px 10px 4px; gap: 6px; }
-
-  /* 7. Right-edge scroll hint on Presence Strip + Dynamic-Island Toast */
-  .score-strip {
-    padding: 2px 16px 2px 2px;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+  /* Lobby Mobile: tabs single-line + comfortable timer grid + sticky Host CTA */
+  .lobby-shell { padding-bottom: 84px; }
+  .lobby-desktop-cta { display: none; }
+  .lobby-mobile-cta { display: flex; }
+  .segmented__btn { font-size: 0.8rem; padding: 8px 6px; white-space: nowrap; }
+  .timer-target-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .timer-target-row .score-target-btn {
+    padding: 8px 2px;
+    font-size: 0.78rem;
   }
 
+  /* Comfortable touch targets on mobile topbar & small buttons */
+  .topbar .room-chip,
+  .topbar .mode-pill {
+    min-height: 36px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .btn-sm {
+    min-height: 34px;
+  }
+
+  .game-viewport { padding: 6px 10px 4px; gap: 6px; }
+
+  /* No-scroll fit mode for 2-3 players on mobile */
+  .score-strip--fit {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 5px;
+    padding: 0;
+    width: 100%;
+    cursor: pointer;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .score-strip--fit .presence-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 5px 7px;
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+  .score-strip--fit .presence-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .score-strip--fit .presence-avatar {
+    width: 18px;
+    height: 18px;
+    font-size: 0.62rem;
+    flex-shrink: 0;
+  }
+
+  /* Toast positioned cleanly below the 48px topbar */
   .toast {
-    top: 7px;
+    top: 54px;
     padding: 7px 14px;
     font-size: 0.76rem;
+    max-width: calc(100vw - 24px);
+    line-height: 1.28;
+    text-align: center;
     z-index: 95;
   }
 
@@ -1833,16 +1898,18 @@ button {
   .choosing-centerpiece {
     flex-direction: column;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
     padding: 2px 4px;
+    min-height: 0;
   }
 
   /* Compact Horizontal Table Pot Pill on Mobile -> gives maximum room to Black Card */
   .table-pot {
     flex-direction: row;
     align-items: center;
-    gap: 10px;
-    padding: 6px 13px;
+    gap: 8px;
+    padding: 5px 12px;
+    max-width: 100%;
     border-radius: var(--radius-pill);
     background: var(--surface-elevated);
     border: 1px solid var(--hairline);
@@ -1851,11 +1918,12 @@ button {
 
   .table-pot__slots {
     gap: 5px;
+    flex-shrink: 0;
   }
 
   .pot-slot,
   .pot-card-landed {
-    height: 30px;
+    height: 28px;
     padding: 2px;
     border-radius: 5px;
     font-size: 0;
@@ -1874,7 +1942,11 @@ button {
   }
 
   .table-pot__caption {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   /* 1. JUDGING / ROUND_END Vertical Stack + Generous Black Card + Centered Snap Carousel */
@@ -1888,13 +1960,18 @@ button {
   }
 
   .table-stage .cah-card--size-black {
-    height: clamp(212px, 33dvh, 282px);
+    height: clamp(206px, 32dvh, 276px);
     width: auto;
   }
 
   .table-stage > section {
     width: 100%;
     align-items: center;
+  }
+
+  .grego-stage .cah-card--size-black {
+    height: clamp(224px, 38dvh, 296px);
+    width: auto;
   }
 
   .submissions-strip {
@@ -1905,11 +1982,48 @@ button {
     justify-content: flex-start;
   }
 
+  /* Pick 2 / Pick 3 multi-card bundles fit comfortably in 360px */
+  .submissions-strip.is-multi-card {
+    padding: 8px 18px;
+  }
+
   .sub-bundle {
     scroll-snap-align: center;
     padding: 9px;
     border-radius: 18px;
     gap: 7px;
+  }
+
+  .sub-bundle.is-multi-card .cah-card--size-table {
+    height: clamp(142px, 21dvh, 178px);
+  }
+
+  .frankenstein-pair {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 4px 2px;
+  }
+
+  .frankenstein-pair .sub-bundle {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 164px;
+    padding: 8px;
+  }
+
+  .frankenstein-pair .cah-card--size-table {
+    height: clamp(150px, 23dvh, 192px);
+    width: auto;
+    max-width: 100%;
+  }
+
+  .vote-row .btn {
+    white-space: nowrap;
+    padding: 10px 12px;
+    font-size: 0.84rem;
   }
 
   .carousel-dots {
@@ -1933,7 +2047,11 @@ button {
     background: var(--ink-primary);
   }
 
-  .cah-card { padding: 13px 12px 10px; border-radius: 13px; --fan-rot: 0deg !important; }
+  .cah-card { padding: 12px 12px 10px; border-radius: 13px; --fan-rot: 0deg !important; }
+  .cah-card__eyebrow {
+    font-size: 0.56rem;
+    margin-bottom: 4px;
+  }
   .cah-card--white .cah-card__text.len-short  { font-size: 0.96rem; }
   .cah-card--white .cah-card__text.len-medium { font-size: 0.82rem; }
   .cah-card--white .cah-card__text.len-long   { font-size: 0.74rem; }
@@ -1943,10 +2061,10 @@ button {
   .cah-card--black .cah-card__text             { font-size: 0.88rem; line-height: 1.24; }
   .cah-card--black .cah-card__text.len-short   { font-size: 1.02rem; line-height: 1.2; }
   .cah-card--black .cah-card__text.len-medium  { font-size: 0.88rem; line-height: 1.23; }
-  .cah-card--black .cah-card__text.len-long    { font-size: 0.82rem; line-height: 1.2; }
-  .cah-card--black .cah-card__text.len-xlong   { font-size: 0.74rem; line-height: 1.18; }
-  .cah-card--black .cah-card__text.len-xxlong  { font-size: 0.68rem; line-height: 1.15; }
-  .cah-card--black .cah-card__text.len-xxxlong { font-size: 0.62rem; line-height: 1.12; }
+  .cah-card--black .cah-card__text.len-long    { font-size: 0.8rem;  line-height: 1.2; }
+  .cah-card--black .cah-card__text.len-xlong   { font-size: 0.72rem; line-height: 1.17; }
+  .cah-card--black .cah-card__text.len-xxlong  { font-size: 0.65rem; line-height: 1.14; }
+  .cah-card--black .cah-card__text.len-xxxlong { font-size: 0.59rem; line-height: 1.12; }
 
   .winner-stamp {
     font-size: 0.68rem;
@@ -1964,8 +2082,8 @@ button {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 10px;
-    margin-bottom: 6px;
+    padding: 6px 10px;
+    margin-bottom: 5px;
     border-radius: 11px;
     background: var(--surface-elevated);
     border: 1px solid var(--hairline-strong);
@@ -1974,9 +2092,9 @@ button {
   }
 
   .mobile-peek-bar__text {
-    font-size: 0.84rem;
+    font-size: 0.82rem;
     font-weight: 700;
-    line-height: 1.28;
+    line-height: 1.24;
     color: var(--ink-primary);
     flex: 1;
     min-width: 0;
@@ -2001,7 +2119,7 @@ button {
     font-size: 0.88rem;
   }
 
-  /* 5. Native iOS/Android Bottom Sheets */
+  /* 5. Native iOS/Android Bottom Sheets — crisp opacity + contain overscroll */
   .sheet-backdrop {
     align-items: flex-end;
     padding: 0;
@@ -2013,7 +2131,13 @@ button {
     border-radius: 24px 24px 0 0;
     border-bottom: none;
     padding: 10px 18px max(22px, env(safe-area-inset-bottom));
+    overscroll-behavior-y: contain;
+    background: rgba(255, 255, 255, 0.97);
     animation: bottomSheetIn 0.34s var(--ease-apple) both;
+  }
+
+  [data-theme='dark'] .sheet {
+    background: rgba(24, 24, 28, 0.97);
   }
 
   .sheet::before {
@@ -2035,6 +2159,25 @@ button {
   }
 
   .hand-dock { padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
+  .hand-dock__head {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .hand-dock__title {
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .hand-dock__actions {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .hand-dock__actions .btn-sm {
+    padding: 5px 9px;
+    font-size: 0.76rem;
+    min-height: 32px;
+    white-space: nowrap;
+  }
+
   .hand-scroll {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2047,6 +2190,7 @@ button {
     margin-right: 0 !important;
     transform: none !important;
     width: 100%;
+    touch-action: none;
   }
   .hand-slot:hover,
   .hand-slot:focus-within,
@@ -2057,28 +2201,61 @@ button {
   .hand-slot .cah-card--size-hand {
     width: 100%;
     height: auto;
-    padding: 6px 6px 5px;
+    padding: 6px 5px 5px;
     border-radius: 9px;
   }
-  .hand-slot .cah-card--white .cah-card__text.len-short  { font-size: 0.58rem; line-height: 1.14; }
-  .hand-slot .cah-card--white .cah-card__text.len-medium { font-size: 0.54rem; line-height: 1.15; }
-  .hand-slot .cah-card--white .cah-card__text.len-long   { font-size: 0.5rem;  line-height: 1.14; }
-  .hand-slot .cah-card--white .cah-card__text.len-xlong  { font-size: 0.47rem; line-height: 1.12; }
+  .hand-slot .cah-card--white .cah-card__text {
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .hand-slot .cah-card--white .cah-card__text.len-short  { font-size: 0.57rem; line-height: 1.14; }
+  .hand-slot .cah-card--white .cah-card__text.len-medium { font-size: 0.53rem; line-height: 1.14; }
+  .hand-slot .cah-card--white .cah-card__text.len-long   { font-size: 0.49rem; line-height: 1.13; }
+  .hand-slot .cah-card--white .cah-card__text.len-xlong  { font-size: 0.46rem; line-height: 1.11; }
   .hand-slot .cah-card__footer { display: none; }
-  .hand-slot .cah-order-badge { width: 17px; height: 17px; font-size: 0.6rem; top: 4px; right: 4px; }
+  .hand-slot .cah-order-badge {
+    width: 16px;
+    height: 16px;
+    font-size: 0.58rem;
+    top: auto;
+    bottom: 4px;
+    right: 4px;
+  }
   .hand-slot .cah-card--white.is-interactive:hover { --lift: -4px; --scale: 1.03; }
   .hand-slot .cah-card--white.is-selected { --lift: -5px; --scale: 1.03; }
 }
 
-/* 4. Short Mobile Screens (iPhone SE 667px / Mobile Browser with URL Bar Open) */
+/* 4. Short Mobile Screens (iPhone SE 667px / 360x640 / Browser with URL Bar Open) */
 @media (max-width: 600px) and (max-height: 720px) {
   :root {
-    --black-card-h: clamp(174px, 27dvh, 212px);
-    --table-card-h: clamp(160px, 24.5dvh, 194px);
+    --black-card-h: clamp(164px, 26dvh, 206px);
+    --table-card-h: clamp(156px, 24dvh, 190px);
   }
 
+  .game-viewport.has-peek-open .choosing-centerpiece {
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .game-viewport.has-peek-open .cah-card--size-black {
+    height: clamp(160px, 25.5dvh, 184px);
+    padding: 10px 10px 8px;
+  }
+
+  .game-viewport.has-peek-open .cah-card--black .cah-card__text.len-xxlong  { font-size: 0.58rem; line-height: 1.12; }
+  .game-viewport.has-peek-open .cah-card--black .cah-card__text.len-xxxlong { font-size: 0.52rem; line-height: 1.1; }
+
   .table-stage .cah-card--size-black {
-    height: clamp(188px, 30dvh, 224px);
+    height: clamp(184px, 29dvh, 218px);
+  }
+
+  .grego-stage .submissions-strip {
+    height: auto;
+  }
+
+  .grego-stage .cah-card--size-black {
+    height: clamp(220px, 37dvh, 272px);
   }
 
   .status-bar {
@@ -2087,7 +2264,7 @@ button {
 
   .choosing-centerpiece {
     gap: 6px;
-    padding: 4px 4px;
+    padding: 2px 4px;
   }
 }
 
@@ -2298,7 +2475,7 @@ button {
 
 @media (max-width: 600px) {
   .nhie-btn { display: none; }
-  .czar-banner { top: 10px; font-size: 0.8rem; padding: 8px 14px; }
+  .czar-banner { top: 54px; font-size: 0.78rem; padding: 7px 14px; }
 }
 
 /* V3: Reconnection Pill & Host-only Live Custom Card Preview */
@@ -2318,12 +2495,14 @@ button {
   font-size: 0.78rem;
   font-weight: 700;
   box-shadow: var(--shadow-sheet);
+  pointer-events: none;
   animation: toastIn 0.28s var(--ease-apple) both;
 }
 
 .reconnect-pill.is-ok {
-  background: var(--success);
-  color: #ffffff;
+  background: var(--control-fill);
+  color: var(--control-ink);
+  border: 1px solid var(--hairline-strong);
 }
 
 .reconnect-dot {
@@ -2354,5 +2533,178 @@ button {
 }
 
 @media (max-width: 600px) {
-  .reconnect-pill { top: 8px; font-size: 0.74rem; }
+  .reconnect-pill { top: 54px; font-size: 0.74rem; }
+}
+
+/* V4: Mobile Audit Polish — Home Topbar, Sticky Lobby CTA, No-Scroll Scoreboard, Grego & Frankenstein */
+.home-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.home-topbar__title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: -0.02em;
+}
+
+.home-topbar__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.home-status-compact {
+  display: none;
+}
+
+.lobby-mobile-cta {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+  background: var(--material-dock);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-top: 1px solid var(--hairline);
+}
+
+.lobby-mobile-cta__wait {
+  width: 100%;
+  text-align: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-grouped);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.score-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  color: var(--ink-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.score-summary-bar__items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.score-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.score-summary-chip.is-me,
+.score-summary-chip.is-role {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.score-summary-bar__cta {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--control-fill);
+  color: var(--control-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.grego-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.frankenstein-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .home-status-full { display: none; }
+  .home-status-compact { display: inline; }
+  .lobby-mobile-cta { display: flex; }
+  .frankenstein-pair {
+    align-items: stretch;
+    gap: 10px;
+    padding: 4px 2px;
+  }
+}
+
+/* Mobile Touch Drag-to-Black-Card Ghost & Drop Target */
+.centerpiece-black-wrap {
+  border-radius: 18px;
+  transition: transform 0.22s var(--ease-apple), box-shadow 0.22s var(--ease-apple);
+}
+
+.centerpiece-black-wrap.is-drop-ready {
+  transform: scale(1.015);
+}
+
+.centerpiece-black-wrap.is-drop-hover {
+  transform: scale(1.045);
+  box-shadow: 0 0 0 2.5px var(--ink-primary), var(--shadow-card-lifted);
+}
+
+.touch-drag-ghost {
+  position: fixed;
+  z-index: 99;
+  width: 112px;
+  pointer-events: none;
+  transform: translate(-50%, -72%) rotate(-3deg) scale(1.06);
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.28));
+  transition: transform 0.06s linear;
+}
+
+.touch-drag-ghost .cah-card {
+  width: 112px;
+  height: auto;
+  padding: 10px 9px 8px;
+}
+
+.touch-drag-ghost .cah-card__footer {
+  display: none;
+}
+
+.hand-slot.is-touch-dragging {
+  opacity: 0.32;
+  transform: scale(0.94) !important;
 }
